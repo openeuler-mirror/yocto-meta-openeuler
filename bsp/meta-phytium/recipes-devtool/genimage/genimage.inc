@@ -5,7 +5,7 @@ SECTION = "base"
 LICENSE = "GPL-2.0-only"
 LIC_FILES_CHKSUM = "file://COPYING;md5=570a9b3749dd0463a1778803b12a6dce"
 
-DEPENDS = "confuse"
+DEPENDS = "confuse dosfstools"
 
 inherit oee-archive
 
