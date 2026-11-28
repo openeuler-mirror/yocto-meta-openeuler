@@ -2,6 +2,11 @@
 
 workflows承载着整个openEuler Embedded基础设施相关的自动化控制脚本，里面包含有门禁运行脚本、CI运行脚本、CI失败补偿运行脚本、gcc交叉编译链发布脚本、llvm交叉编译链发布脚本、arm32-clang-musl编译链发布脚本以及nativesdk发布脚本，下面将依次介绍各个脚本的作用以及相应工程的承载环境。所有的jenkinsfile运行在jenkins的pipline工程中，由流水线来指定，以下将详细给出如何创建基本的pipline工程。
 
+> 注意：文档发布已迁移到 GitCode Actions
+> （`.gitcode/workflows/docs_publish.yml`）。`jenkinsfile_docs` 现在是
+> 失败即停的退役占位，防止旧 Jenkins 任务继续覆盖 `gitee_pages`；请在
+> Jenkins 侧停用对应的文档流水线。
+
 > 注意：三类编译链脚本现已统一收纳于 `.oebuild/toolchains/` 目录下
 > （`gcc/`、`llvm/`、`clang-musl-arm32/`），并保留了 `cross-tools`、
 > `llvm-toolchain`、`arm32-clang-musl-toolchain` 符号链接指向新目录，
