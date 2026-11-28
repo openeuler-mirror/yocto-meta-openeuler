@@ -542,3 +542,56 @@ builds:
 3. 确认 `.oebuild/samples/<arch>/<sample>.yaml` 存在。
 4. 用 `workflow_dispatch` 传入该目标单独跑一次（`targets=<name>`、
    `create_issue=false`），通过后再放开 `enabled`。
+
+## 14. 文档发布（docs publish）
+
+`docs_publish.yml` 每天 22:00（Asia/Shanghai，与日构建同一时间窗）触发一次，
+先判断文档是否有变化，有变化才构建并覆盖 `gitee_pages` 分支；也可页面手动触发。
+文档发布设施每天自行同步 `gitee_pages`，本工作流不负责发布设施。
+
+### 14.1 变化判定
+
+- 拉取远端 `master` 和全部 `openEuler-*` 分支（`--depth=1`），对每个分支计算
+  `git rev-parse <ref>:docs` 树哈希。
+- 同时记录 `scripts/requirements-doc.txt` 与本脚本的 blob 哈希。
+- 上次发布的状态写在 **`gitee_pages` 最后一次提交的 message** 里：
+
+```
+docs: publish <run id>
+
+docs-publish-state:
+{ ... "docs": {"master": "<tree>", ...}, ... }
+```
+
+- 三项都与当前一致时直接退出（不构建、不推送）；首次运行、pages 分支被其它
+  工具写过（无状态块）、分支集合变化、任一分支 `docs/` 树变化或工具链变化时
+  重新构建。状态放在提交信息里而不是文件里，`gitee_pages` 的文件树与 Jenkins
+  发布的结果保持一致。
+
+### 14.2 构建与推送
+
+- 与 `.oebuild/workflows/jenkinsfile_docs` 一致：`sphinx-multiversion` 构建
+  `master` + 匹配的 `openEuler-*` 分支，执行同样的版本切换按钮 HTML 修复，
+  生成根 `index.html` 跳转到 master。
+- 整体替换 `gitee_pages` 的 `docs/build/html`（各分支保留自己的
+  `docs/build/html/<branch>/` 子目录），然后提交并推送。
+- pages 分支不存在时自动创建空分支后发布。
+- `workflow_dispatch` 参数：`force=true` 忽略状态强制重建；
+  `dry_run=true` 只构建不推送。
+
+### 14.3 凭据与限制
+
+- 需要仓库 secret **`DOCS_PUSH_TOKEN`**：对发布仓库（默认运行所在仓）的
+  `gitee_pages` 分支有写权限的个人 token。提交人可用 `DOCS_PUSH_USER` /
+  `DOCS_PUSH_EMAIL` 覆盖，默认 `openEuler Embedded CI
+  <embedded-ci@openeuler.org>`。
+- 工作流只由 `schedule` / `workflow_dispatch` 触发，不接受 PR 事件，token 不会
+  暴露给 PR 构建。
+- 只允许从 `master` 运行（脚本会拒绝其它 `ATOMGIT_REF`）；发布内容始终来自
+  远端各分支的最新提交，与触发 checkout 无关。
+- 手动调试：
+
+```bash
+ag workflow run openeuler/yocto-meta-openeuler docs_publish.yml \
+  -f dry_run=true -f force=true
+```

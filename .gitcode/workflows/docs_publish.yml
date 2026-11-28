@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Publish the multi-version documentation to the gitee_pages branch.
+#
+# Runs once a day alongside the daily image build. The script compares
+# the docs tree of master and every openEuler-* branch with the state
+# recorded in the last pages commit and skips the build when nothing
+# changed. When something changed it rebuilds every version with
+# sphinx-multiversion and replaces docs/build/html on gitee_pages, so
+# each branch keeps its own directory. The documentation publishing
+# service consumes gitee_pages on its own schedule.
+#
+# The push needs DOCS_PUSH_TOKEN with write access to the repository
+# (the gitee_pages branch). The token is only used by this scheduled
+# workflow, never by pull request builds.
+
+name: openeuler_embedded_docs_publish
+
+on:
+  schedule:
+    # 22:00 Asia/Shanghai; the platform reads cron in UTC+8.
+    - cron: '0 22 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'rebuild and publish even when docs are unchanged'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'build docs but do not push gitee_pages'
+        type: boolean
+        default: false
+
+permissions:
+  repository: read
+
+concurrency:
+  enable: true
+  max: 1
+  exceed-action: QUEUE
+
+env:
+  GATE_DOCS_DRY_RUN: ${{ inputs.dry_run }}
+  GATE_DOCS_FORCE: ${{ inputs.force }}
+
+jobs:
+  publish_docs:
+    name: Publish docs
+    runs-on: [self-hosted, embedded_master, x86, cpu=4]
+    container:
+      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+    timeout-minutes: 180
+    env:
+      DOCS_PUSH_TOKEN: ${{ secrets.DOCS_PUSH_TOKEN }}
+    steps:
+      - name: Checkout source code
+        uses: checkout
+
+      - name: Build and publish documentation
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/build_docs_publish.sh
