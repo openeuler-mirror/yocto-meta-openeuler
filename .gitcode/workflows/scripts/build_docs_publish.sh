@@ -130,37 +130,60 @@ if git rev-parse --verify "refs/remotes/upstream/${BRANCH}" >/dev/null 2>&1; the
         | sed -n '/^docs-publish-state:$/,$p' | tail -n +2)"
 fi
 
-changed=0
-if [ "$FORCE" = "1" ]; then
-    changed=1
-    echo "force publish requested"
-elif [ -z "$STATE_JSON" ]; then
-    changed=1
-    echo "no publish state on ${BRANCH}; building"
-elif ! python3 - "$STATE_JSON" "$CURRENT_JSON" <<'PY'
+# Only the docs trees decide what to publish. A missing state block
+# means the pages branch was written by another tool (or this is the
+# first run), so publish every branch once.
+PLAN_JSON="$(mktemp)"
+if [ "$FORCE" = "1" ] || [ -z "$STATE_JSON" ]; then
+    python3 - "$CURRENT_JSON" "$PLAN_JSON" <<'PY'
 import json
 import sys
 
-old = json.loads(sys.argv[1])
-new = json.load(open(sys.argv[2]))
-same = (old.get("docs") == new.get("docs")
-        and old.get("requirements") == new.get("requirements")
-        and old.get("script") == new.get("script"))
-sys.exit(0 if same else 1)
+state = json.load(open(sys.argv[1]))
+plan = {"changed": sorted(state["docs"]), "removed": [], "first_run": True}
+json.dump(plan, open(sys.argv[2], "w"))
 PY
-then
-    changed=1
-    echo "docs source changed; building"
+    if [ "$FORCE" = "1" ]; then
+        echo "force publish requested"
+    else
+        echo "no publish state on ${BRANCH}; publishing every branch"
+    fi
+else
+    python3 - "$STATE_JSON" "$CURRENT_JSON" "$PLAN_JSON" <<'PY'
+import json
+import sys
+
+try:
+    old = json.loads(sys.argv[1])
+except ValueError:
+    old = {}
+new = json.load(open(sys.argv[2]))
+old_docs = old.get("docs") or {}
+new_docs = new["docs"]
+changed = sorted(name for name, tree in new_docs.items()
+                 if old_docs.get(name) != tree)
+removed = sorted(name for name in old_docs if name not in new_docs)
+json.dump({"changed": changed, "removed": removed, "first_run": False},
+          open(sys.argv[3], "w"))
+PY
 fi
 
-if [ "$changed" = "0" ]; then
+CHANGED_BRANCHES="$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["changed"]))' "$PLAN_JSON")"
+REMOVED_BRANCHES="$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["removed"]))' "$PLAN_JSON")"
+
+if [ -z "$CHANGED_BRANCHES" ] && [ -z "$REMOVED_BRANCHES" ]; then
     echo "docs unchanged since the last publish; nothing to do"
-    rm -f "$CURRENT_JSON"
+    rm -f "$CURRENT_JSON" "$PLAN_JSON"
     exit 0
+fi
+echo "branches to publish: ${CHANGED_BRANCHES:-<none>}"
+if [ -n "$REMOVED_BRANCHES" ]; then
+    echo "branches to remove: ${REMOVED_BRANCHES}"
 fi
 
 # Build every version from the fetched upstream refs, exactly as the
 # Jenkins docs pipeline does.
+if [ -n "$CHANGED_BRANCHES" ]; then
 git checkout --detach upstream/master
 python3 -c 'import sphinx, sphinxcontrib.mermaid, myst_parser, sphinx_tabs, sphinx_multiversion' >/dev/null 2>&1 || \
     pip3 install -q -r scripts/requirements-doc.txt \
@@ -202,15 +225,18 @@ cat > build/html/index.html <<'EOF'
 </html>
 EOF
 popd >/dev/null
+else
+    echo "only branch removals; skipping the docs build"
+fi
 
 if [ "$DRY_RUN" = "1" ]; then
     echo "dry run: docs build passed; skipping the ${BRANCH} push"
-    rm -f "$CURRENT_JSON"
+    rm -f "$CURRENT_JSON" "$PLAN_JSON"
     exit 0
 fi
 
-# Replace the complete docs/build/html tree so every branch keeps its
-# own directory and removed versions disappear.
+# Replace only the directories of the changed branches; untouched
+# branches stay byte-identical on the pages branch.
 rm -rf "$PAGES_WT"
 git worktree prune
 if git rev-parse --verify "refs/remotes/upstream/${BRANCH}" >/dev/null 2>&1; then
@@ -222,18 +248,34 @@ else
     git worktree add --detach "$PAGES_WT" "$empty_commit"
 fi
 
-rm -rf "$PAGES_WT/docs/build/html"
-mkdir -p "$PAGES_WT/docs/build"
-cp -a docs/build/html "$PAGES_WT/docs/build/"
+mkdir -p "$PAGES_WT/docs/build/html"
+for branch in $CHANGED_BRANCHES; do
+    if [ ! -d "docs/build/html/${branch}" ]; then
+        echo "::error::built docs missing for ${branch}"
+        exit 1
+    fi
+    rm -rf "$PAGES_WT/docs/build/html/${branch}"
+    cp -a "docs/build/html/${branch}" "$PAGES_WT/docs/build/html/"
+done
+for branch in $REMOVED_BRANCHES; do
+    rm -rf "$PAGES_WT/docs/build/html/${branch}"
+done
+if [ ! -f "$PAGES_WT/docs/build/html/index.html" ]; then
+    cat > "$PAGES_WT/docs/build/html/index.html" <<'EOF'
+<!DOCTYPE html>
+<html class="writer-html5" lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="refresh" content="0.1;url=https://pages.openeuler.openatom.cn/embedded/docs/build/html/master/index.html">
+    </head>
+</html>
+EOF
+fi
 
 cd "$PAGES_WT"
 git add -A docs/build/html
 if git diff --cached --quiet; then
-    echo "published tree is unchanged; nothing to commit"
-    cd "$REPO_DIR"
-    git worktree remove --force "$PAGES_WT"
-    rm -f "$CURRENT_JSON"
-    exit 0
+    echo "published tree is unchanged; recording the state only"
 fi
 
 STATE_PRETTY="$(python3 - "$CURRENT_JSON" "${ATOMGIT_RUN_ID:-unknown}" <<'PY'
@@ -252,7 +294,8 @@ PY
 
 git config user.name "${DOCS_PUSH_USER:-openEuler Embedded CI}"
 git config user.email "${DOCS_PUSH_EMAIL:-embedded-ci@openeuler.org}"
-git commit -m "docs: publish ${ATOMGIT_RUN_ID:-manual run}" \
+git commit --allow-empty \
+    -m "docs: publish ${ATOMGIT_RUN_ID:-manual run}" \
     -m "docs-publish-state:" \
     -m "$STATE_PRETTY"
 
@@ -265,5 +308,5 @@ git -c credential.helper='!f() { echo "username=oauth2"; echo "password=$DOCS_PU
 
 cd "$REPO_DIR"
 git worktree remove --force "$PAGES_WT"
-rm -f "$CURRENT_JSON"
+rm -f "$CURRENT_JSON" "$PLAN_JSON"
 echo "docs published to ${BRANCH}"

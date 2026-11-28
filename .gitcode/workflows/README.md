@@ -553,7 +553,6 @@ builds:
 
 - 拉取远端 `master` 和全部 `openEuler-*` 分支（`--depth=1`），对每个分支计算
   `git rev-parse <ref>:docs` 树哈希。
-- 同时记录 `scripts/requirements-doc.txt` 与本脚本的 blob 哈希。
 - 上次发布的状态写在 **`gitee_pages` 最后一次提交的 message** 里：
 
 ```
@@ -563,20 +562,25 @@ docs-publish-state:
 { ... "docs": {"master": "<tree>", ...}, ... }
 ```
 
-- 三项都与当前一致时直接退出（不构建、不推送）；首次运行、pages 分支被其它
-  工具写过（无状态块）、分支集合变化、任一分支 `docs/` 树变化或工具链变化时
-  重新构建。状态放在提交信息里而不是文件里，`gitee_pages` 的文件树与 Jenkins
-  发布的结果保持一致。
+- **只比较 docs 树**：某个分支的 `docs/` 树变化 → 该分支进入本次发布列表；
+  分支被删除 → 进入删除列表；其余分支不动。没有任何变化时直接退出。
+- 首次运行（pages 分支没有状态块，例如上一次由 Jenkins 发布）会把所有分支
+  当作变化分支，做一次全量发布；之后进入按分支增量发布。
+- `scripts/requirements-doc.txt` 和本脚本的哈希只记录在状态里供排查，不触发
+  发布；工具链改动后需要 `force=true` 手动全量刷新。
+- 状态放在提交信息里而不是文件里，`gitee_pages` 的文件树与 Jenkins 发布的一致。
 
 ### 14.2 构建与推送
 
-- 与 `.oebuild/workflows/jenkinsfile_docs` 一致：`sphinx-multiversion` 构建
-  `master` + 匹配的 `openEuler-*` 分支，执行同样的版本切换按钮 HTML 修复，
-  生成根 `index.html` 跳转到 master。
-- 整体替换 `gitee_pages` 的 `docs/build/html`（各分支保留自己的
-  `docs/build/html/<branch>/` 子目录），然后提交并推送。
+- 有分支变化时，仍用 `sphinx-multiversion` 构建 `master` + 匹配的
+  `openEuler-*` 全部版本（保证版本切换器列表完整），执行同样的 HTML 修复，
+  生成根 `index.html`。
+- **只把变化分支的 `docs/build/html/<branch>/` 复制到 `gitee_pages`**，其他
+  分支目录保持字节不变；删除列表中的分支目录会被删除。首次运行复制全部分支。
+- 根 `docs/build/html/index.html` 只在缺失时创建，之后不改动。
+- 提交并推送 `gitee_pages`；提交信息带新的状态块（记录全部分支的 docs 树）。
 - pages 分支不存在时自动创建空分支后发布。
-- `workflow_dispatch` 参数：`force=true` 忽略状态强制重建；
+- `workflow_dispatch` 参数：`force=true` 把所有分支当作变化分支（全量重发）；
   `dry_run=true` 只构建不推送。
 
 ### 14.3 凭据与限制
@@ -589,9 +593,11 @@ docs-publish-state:
   暴露给 PR 构建。
 - 只允许从 `master` 运行（脚本会拒绝其它 `ATOMGIT_REF`）；发布内容始终来自
   远端各分支的最新提交，与触发 checkout 无关。
+- 版本切换器的隔离代价：新增/删除分支时，只有本次发布的分支会刷出版本列表；
+  其他分支的切换器要等各自 docs 变化时才更新。需要全局刷新时用 `force=true`。
 - 手动调试：
 
 ```bash
 ag workflow run openeuler/yocto-meta-openeuler docs_publish.yml \
-  -f dry_run=true -f force=true
+  -f dry_run=true -f force=false
 ```
