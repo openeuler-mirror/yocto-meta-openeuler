@@ -150,14 +150,14 @@
 <li><p><strong>情形二：</strong> 源码版本不一致。由于选择源码来源自 openEuler，这可能会导致源码版本不一致，因为不同来源的版本维护可能存在差异。</p>
 <p>面对情形二，在处理源码版本不一致的问题时，openEuler 借助 bbappend 文件中的模糊匹配机制来有效地解决。通过这种方式，开发者能够根据不同的源码版本进行匹配，并在追加配方中重新配置相应的版本号。以 openEuler 例子 <code class="file docutils literal notranslate"><span class="pre">meta-openeuler/recipes-devtools/libcomps/libcomps_%.bbappend</span></code> 来说，openEuler 中 libcomps 源码的实际版本为 0.1.19，而 Poky 中 libcomps 配方的版本是 0.1.18, 但我们可以使用 <code class="file docutils literal notranslate"><span class="pre">libcomps_%.bbappend</span></code> 进行模糊匹配，并在追加配方中重新配置 <strong>PV</strong> 为匹配的版本号（如 0.1.19）。这种机制使得我们可以轻松地处理源码版本不一致的问题，确保构建过程的顺利进行。配置如下：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1">### libcomps_%.bbappend</span>
-<span class="n">PV</span> <span class="o">=</span> <span class="s2">&quot;0.1.19&quot;</span>
+<span class="n">PV</span> <span class="o">=</span> <span class="s2">"0.1.19"</span>
 </pre></div>
 </div>
 </li>
 <li><p><strong>情形三：</strong> 解压源码后名称不一致。有些 tar 包在解压后，其文件和目录名称可能与预期不一致，这可能会给后续的构建过程带来困扰。</p>
 <p>面对情形三，解压源码后名称不一致。为了解决这个问题，我们需要重新配置变量 <strong>S</strong>，以确保构建时能够找到正确的解压后的源码目录。以 openEuler 例子 <code class="file docutils literal notranslate"><span class="pre">meta-openeuler/recipes-devtools/libcomps/libcomps_%.bbappend</span></code> 来说，poky 指定源码解压后得到的源码目录为 <code class="file docutils literal notranslate"><span class="pre">git</span></code>，但 openEuler 中 libcomps 源码压缩包解压后源码目录为 <code class="file docutils literal notranslate"><span class="pre">libcomps-$</span><em><span class="pre">PV</span></em></code> （也可以简写为${BP}），因此我们需要重新配置变量 <strong>S</strong>， 这样构建时才能找到解压后的源码目录。配置如下：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1">### libcomps_%.bbappend</span>
-<span class="n">S</span> <span class="o">=</span> <span class="s2">&quot;$</span><span class="si">{WORKDIR}</span><span class="s2">/$</span><span class="si">{BP}</span><span class="s2">&quot;</span>
+<span class="n">S</span> <span class="o">=</span> <span class="s2">"$</span><span class="si">{WORKDIR}</span><span class="s2">/$</span><span class="si">{BP}</span><span class="s2">"</span>
 </pre></div>
 </div>
 </li>
@@ -179,17 +179,17 @@
 <li><p><code class="file docutils literal notranslate"><span class="pre">meta-openeuler/recipes-devtools/libcomps/libcomps_%.bbappend</span></code> 内容如下：</p></li>
 </ol>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1">### 去除 SRC_URI 中 git 开头的链接</span>
-<span class="n">OPENEULER_SRC_URI_REMOVE</span> <span class="o">=</span> <span class="s2">&quot;git&quot;</span>
+<span class="n">OPENEULER_SRC_URI_REMOVE</span> <span class="o">=</span> <span class="s2">"git"</span>
 
 <span class="c1">### 重新设置 PV</span>
-<span class="n">PV</span> <span class="o">=</span> <span class="s2">&quot;0.1.19&quot;</span>
+<span class="n">PV</span> <span class="o">=</span> <span class="s2">"0.1.19"</span>
 
 <span class="c1">### 替换源码为本地路径</span>
-<span class="n">SRC_URI</span><span class="p">:</span><span class="n">prepend</span> <span class="o">=</span> <span class="s2">&quot;file://$</span><span class="si">{PV}</span><span class="s2">.tar.gz </span><span class="se">\</span>
-<span class="s2">        &quot;</span>
+<span class="n">SRC_URI</span><span class="p">:</span><span class="n">prepend</span> <span class="o">=</span> <span class="s2">"file://$</span><span class="si">{PV}</span><span class="s2">.tar.gz </span><span class="se">\</span>
+<span class="s2">        "</span>
 
 <span class="c1">### 重新设置源码目录</span>
-<span class="n">S</span> <span class="o">=</span> <span class="s2">&quot;$</span><span class="si">{WORKDIR}</span><span class="s2">/$</span><span class="si">{BP}</span><span class="s2">&quot;</span>
+<span class="n">S</span> <span class="o">=</span> <span class="s2">"$</span><span class="si">{WORKDIR}</span><span class="s2">/$</span><span class="si">{BP}</span><span class="s2">"</span>
 </pre></div>
 </div>
 <ol class="arabic simple" start="3">

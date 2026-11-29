@@ -418,8 +418,8 @@ mkdir build-llvm
 cd build-llvm
 cmake -G Ninja ../llvm \
 -DCMAKE_BUILD_TYPE=Release \
--DLLVM_ENABLE_PROJECTS=&quot;clang;lld&quot; \
--DLLVM_TARGETS_TO_BUILD=&quot;ARM&quot; \
+-DLLVM_ENABLE_PROJECTS="clang;lld" \
+-DLLVM_TARGETS_TO_BUILD="ARM" \
 -DLLVM_DEFAULT_TARGET_TRIPLE=arm-openeuler-linux-musleabi \
 -DCMAKE_INSTALL_PREFIX=&lt;toolchain-dir&gt; \
 -DLLVM_ENABLE_RTTI=ON \
@@ -494,11 +494,11 @@ cmake -G Ninja ../compiler-rt \
 -DCMAKE_NM=&lt;toolchain-dir&gt;/bin/llvm-nm \
 -DCMAKE_RANLIB=&lt;toolchain-dir&gt;/bin/llvm-ranlib \
 -DCMAKE_LINKER=&lt;toolchain-dir&gt;/bin/ld.lld \
--DCMAKE_C_COMPILER_TARGET=&quot;arm-openeuler-linux-musleabi&quot; \
--DCMAKE_C_FLAGS=&quot;--target=arm-openeuler-linux-musleabi --sysroot=&lt;gcc-musl-dir&gt;/arm-openeuler-linux-musleabi/sysroot --gcc-toolchain=&lt;gcc-musl-dir&gt; -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fuse-ld=lld&quot; \
--DCMAKE_CXX_FLAGS=&quot;--target=arm-openeuler-linux-musleabi --sysroot=&lt;gcc-musl-dir&gt;/arm-openeuler-linux-musleabi/sysroot --gcc-toolchain=&lt;gcc-musl-dir&gt; -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fuse-ld=lld&quot; \
--DCMAKE_ASM_FLAGS=&quot;--target=arm-openeuler-linux-musleabi -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard&quot; \
--DCMAKE_EXE_LINKER_FLAGS=&quot;-fuse-ld=lld&quot; \
+-DCMAKE_C_COMPILER_TARGET="arm-openeuler-linux-musleabi" \
+-DCMAKE_C_FLAGS="--target=arm-openeuler-linux-musleabi --sysroot=&lt;gcc-musl-dir&gt;/arm-openeuler-linux-musleabi/sysroot --gcc-toolchain=&lt;gcc-musl-dir&gt; -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fuse-ld=lld" \
+-DCMAKE_CXX_FLAGS="--target=arm-openeuler-linux-musleabi --sysroot=&lt;gcc-musl-dir&gt;/arm-openeuler-linux-musleabi/sysroot --gcc-toolchain=&lt;gcc-musl-dir&gt; -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -fuse-ld=lld" \
+-DCMAKE_ASM_FLAGS="--target=arm-openeuler-linux-musleabi -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard" \
+-DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
 -DCMAKE_INSTALL_PREFIX=&lt;toolchain-dir&gt; \
 -DCMAKE_BUILD_TYPE=Release \
 -DLLVM_CONFIG_PATH=&lt;toolchain-dir&gt;/bin/llvm-config
@@ -543,7 +543,7 @@ export PATH=&lt;toolchain-dir&gt;/bin:$PATH
 <p>编译musl时CC参数需包含 <code class="docutils literal notranslate"><span class="pre">--target</span></code>、<code class="docutils literal notranslate"><span class="pre">-march</span></code>、<code class="docutils literal notranslate"><span class="pre">-mfpu</span></code>、<code class="docutils literal notranslate"><span class="pre">-mfloat-abi</span></code>、<code class="docutils literal notranslate"><span class="pre">-rtlib=compiler-rt</span></code> 和 <code class="docutils literal notranslate"><span class="pre">-fuse-ld=lld</span></code>，以正确指定交叉编译目标和运行时库：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>mkdir build-musl
 cd build-musl
-CC=&quot;&lt;toolchain-dir&gt;/bin/clang --target=arm-openeuler-linux-musleabi -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -rtlib=compiler-rt -fuse-ld=lld&quot; \
+CC="&lt;toolchain-dir&gt;/bin/clang --target=arm-openeuler-linux-musleabi -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -rtlib=compiler-rt -fuse-ld=lld" \
 ../musl-1.2.4/configure \
     --target=arm-openeuler-linux-musleabi \
     --prefix=/usr \
@@ -561,7 +561,7 @@ make DESTDIR=&lt;toolchain-dir&gt;/arm-openeuler-linux-musleabi/sysroot install
 <blockquote>
 <div><p>编译libunwind需要应用两个补丁：</p>
 <p>补丁1：在 <code class="docutils literal notranslate"><span class="pre">libunwind/CMakeLists.txt</span></code> 中添加 <code class="docutils literal notranslate"><span class="pre">LIBUNWIND_ENABLE_ASSEMBLY</span></code> 选项，在 <code class="docutils literal notranslate"><span class="pre">LIBUNWIND_ENABLE_FRAME_APIS</span></code> 选项行后添加：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">option</span><span class="p">(</span><span class="n">LIBUNWIND_ENABLE_ASSEMBLY</span> <span class="s2">&quot;Enable assembly support&quot;</span> <span class="n">ON</span><span class="p">)</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">option</span><span class="p">(</span><span class="n">LIBUNWIND_ENABLE_ASSEMBLY</span> <span class="s2">"Enable assembly support"</span> <span class="n">ON</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>补丁2：在 <code class="docutils literal notranslate"><span class="pre">libunwind/src/CMakeLists.txt</span></code> 文件首行添加 <code class="docutils literal notranslate"><span class="pre">enable_language(ASM)</span></code> 以启用ASM语言支持。</p>
@@ -580,9 +580,9 @@ cmake -G Ninja ../libunwind \
 -DCMAKE_NM=&lt;toolchain-dir&gt;/bin/llvm-nm \
 -DCMAKE_RANLIB=&lt;toolchain-dir&gt;/bin/llvm-ranlib \
 -DCMAKE_LINKER=&lt;toolchain-dir&gt;/bin/ld.lld \
--DCMAKE_C_FLAGS=&quot;--target=arm-openeuler-linux-musleabi --sysroot=&lt;gcc-musl-dir&gt;/arm-openeuler-linux-musleabi/sysroot --gcc-toolchain=&lt;gcc-musl-dir&gt; -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -D_LIBUNWIND_IS_BAREMETAL=1 -fuse-ld=lld&quot; \
--DCMAKE_CXX_FLAGS=&quot;--target=arm-openeuler-linux-musleabi --sysroot=&lt;gcc-musl-dir&gt;/arm-openeuler-linux-musleabi/sysroot --gcc-toolchain=&lt;gcc-musl-dir&gt; -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -D_LIBUNWIND_IS_BAREMETAL=1 -nostdinc++ -fuse-ld=lld&quot; \
--DCMAKE_EXE_LINKER_FLAGS=&quot;-fuse-ld=lld&quot; \
+-DCMAKE_C_FLAGS="--target=arm-openeuler-linux-musleabi --sysroot=&lt;gcc-musl-dir&gt;/arm-openeuler-linux-musleabi/sysroot --gcc-toolchain=&lt;gcc-musl-dir&gt; -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -D_LIBUNWIND_IS_BAREMETAL=1 -fuse-ld=lld" \
+-DCMAKE_CXX_FLAGS="--target=arm-openeuler-linux-musleabi --sysroot=&lt;gcc-musl-dir&gt;/arm-openeuler-linux-musleabi/sysroot --gcc-toolchain=&lt;gcc-musl-dir&gt; -march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard -D_LIBUNWIND_IS_BAREMETAL=1 -nostdinc++ -fuse-ld=lld" \
+-DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld" \
 -DCMAKE_INSTALL_PREFIX=&lt;toolchain-dir&gt; \
 -DCMAKE_BUILD_TYPE=Release \
 -DLIBUNWIND_ENABLE_SHARED=ON \

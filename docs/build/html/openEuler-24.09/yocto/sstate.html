@@ -129,7 +129,7 @@
 <p>yocto默认继承了sstate类，sstate机制将SSTATETASKS定义的任务指定的文件目录生成压缩包（缓存）以供后续复用。构建时存在sstate缓存且任务校验和没有发生改变，则会执行对应的task_setscene任务解压压缩包得到输出文件；如果相关任务校验和改变了，则需要重新获取源码进行编译。</p>
 <p>校验和：每一个执行的任务都会存在一个校验和用于判断是否需要重新构建。基础hash（直接输入到任务的内容信息）与依赖任务的hash生成总的校验和，根据该值变化决定是否复用缓存。可以通过查看SSTATE_DIR目录下的siginfo文件名来查看校验和。</p>
 <p>相关字节：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>SSTATE_DIR：指向共享缓存所在目录，默认为&quot;${TOPDIR}/sstate-cache&quot;；
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>SSTATE_DIR：指向共享缓存所在目录，默认为"${TOPDIR}/sstate-cache"；
 SSTATE_MIRRORS：共享缓存镜像机制，可以从镜像指定位置实时获取缓存；
 BB_HASHEXCLUDE_COMMON：一些不被计算到hash值的公共变量，参与组成其他字节；
 BB_BASEHASH_IGNORE_VARS：列出从校验和和相关性数据中排除的变量；由BB_HASHEXCLUDE_COMMON和其他值组成；
@@ -165,7 +165,7 @@ depmodwrapper：9任务与siginfo文件；
 <section id="id2">
 <h2>开发者自定义 sstate 任务方式<a class="headerlink" href="#id2" title="Permalink to this heading"></a></h2>
 <p>举例说明如何定义sstate任务。</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>SSTATETASKS += &quot;do_test_sstate&quot;  //声明为sstate任务
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>SSTATETASKS += "do_test_sstate"  //声明为sstate任务
 do_test_sstate () {
     // 开发者可自定义此测试任务
     touch a.txt
@@ -173,10 +173,10 @@ do_test_sstate () {
     echo ${D}${includedir} &gt;&gt; b.txt
 }
 
-do_test_sstate[dirs] = &quot;${WORKDIR}/test_in&quot; //工作目录
-do_test_sstate[sstate-inputdirs] = &quot;${WORKDIR}/test_in&quot;  //缓存输入目录
-do_test_sstate[sstate-outputdirs] = &quot;${WORKDIR}/test_out&quot;  //拷贝缓存输入内容到此目录
-# do_test_sstate[sstate-plaindirs] = &quot;${WORKDIR}/test_in&quot; //上述两目录相同时定义方式
+do_test_sstate[dirs] = "${WORKDIR}/test_in" //工作目录
+do_test_sstate[sstate-inputdirs] = "${WORKDIR}/test_in"  //缓存输入目录
+do_test_sstate[sstate-outputdirs] = "${WORKDIR}/test_out"  //拷贝缓存输入内容到此目录
+# do_test_sstate[sstate-plaindirs] = "${WORKDIR}/test_in" //上述两目录相同时定义方式
 
 addtask do_test_sstate after do_fetch before do_patch  //声明任务执行顺序
 
@@ -200,12 +200,12 @@ $ bitbake package_name  //构建所需包
 <p>利用sstate_mirrors机制，可以做到根据需求获取缓存，首先把已成功构建的缓存放在公共服务器上。</p>
 <p>2、开发者使用网络在线获取缓存；会受到网络因素影响，可能会出现随机性的错误，当前暂不使用；需在local.conf脚本添加如下内容：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span># 服务器链接地址
-SSTATE_MIRRORS ?= &quot;file://.* http://someserver.tld/share/sstate/PATH;downloadfilename=PATH&quot;
+SSTATE_MIRRORS ?= "file://.* http://someserver.tld/share/sstate/PATH;downloadfilename=PATH"
 </pre></div>
 </div>
 <p>3、开发者下载缓存到本地路径；缺点是当开发者只需要某一部分缓存时也会把全部的缓存下载下来，造成资源浪费；需在local.conf脚本添加如下内容：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span># 本地绝对路径
-SSTATE_MIRRORS ?= &quot;file://.* file:///some/local/dir/sstate/PATH&quot;
+SSTATE_MIRRORS ?= "file://.* file:///some/local/dir/sstate/PATH"
 </pre></div>
 </div>
 <div class="line-block">

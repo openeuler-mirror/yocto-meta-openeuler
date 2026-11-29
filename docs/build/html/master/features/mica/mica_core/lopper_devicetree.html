@@ -152,9 +152,9 @@
 </pre></div>
 </div>
 <p>选择该特性后，等价于在 local.conf 中追加了如下配置（无需手动填写）：</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>DISTRO_FEATURES:append<span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot; mcs &quot;</span>
-MCS_FEATURES<span class="w"> </span>?<span class="o">=</span><span class="w"> </span><span class="s2">&quot;openamp&quot;</span>
-MCS_FEATURES:append<span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot; lopper-devicetree &quot;</span>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>DISTRO_FEATURES:append<span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">" mcs "</span>
+MCS_FEATURES<span class="w"> </span>?<span class="o">=</span><span class="w"> </span><span class="s2">"openamp"</span>
+MCS_FEATURES:append<span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">" lopper-devicetree "</span>
 </pre></div>
 </div>
 <p>当前内置的分区案例如下：</p>
@@ -203,7 +203,7 @@ MCS_FEATURES:append<span class="w"> </span><span class="o">=</span><span class="
 <p><code class="docutils literal notranslate"><span class="pre">lopper-ops.bbappend</span></code> 主要是将当前目录的lops文件夹传递给yocto，内容如下：</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>cat<span class="w"> </span>lopper-ops.bbappend
 <span class="gp"># </span>Use<span class="w"> </span>the<span class="w"> </span>operation<span class="w"> </span>files<span class="w"> </span>from<span class="w"> </span>current<span class="w"> </span>layer
-<span class="go">FILESEXTRAPATHS:prepend := &quot;${THISDIR}/:&quot;</span>
+<span class="go">FILESEXTRAPATHS:prepend := "${THISDIR}/:"</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">lops</span></code> 用于存放用户自定义的配置文件，这些配置文件统一用device-tree格式描述，但是有单独的语法，
@@ -213,8 +213,8 @@ MCS_FEATURES:append<span class="w"> </span><span class="o">=</span><span class="
 <li><p>在使用设备树文件的配方中（假设为 <code class="docutils literal notranslate"><span class="pre">foo-A.bb</span></code>），调用 lopper-devicetree.bbclass ，并配置输入和输出，如：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># foo-A.bb</span>
 inherit<span class="w"> </span>lopper-devicetree
-<span class="nv">INPUT_DT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">B</span><span class="si">}</span><span class="s2">/input-sample.dtb&quot;</span>
-<span class="nv">OUTPUT_DT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">B</span><span class="si">}</span><span class="s2">/output-sample.dtb&quot;</span>
+<span class="nv">INPUT_DT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">B</span><span class="si">}</span><span class="s2">/input-sample.dtb"</span>
+<span class="nv">OUTPUT_DT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">B</span><span class="si">}</span><span class="s2">/output-sample.dtb"</span>
 </pre></div>
 </div>
 <div class="line-block">
@@ -241,7 +241,7 @@ input-sample.dtb ─────────────────────
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="c1"># foo-B.bb</span>
 
 <span class="c1"># add dependence</span>
-<span class="nv">DEPENDS</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s2">&quot;foo-A&quot;</span>
+<span class="nv">DEPENDS</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="s2">"foo-A"</span>
 
 <span class="c1"># get the serial-for-zephyr.dts</span>
 do_configure:append<span class="o">()</span><span class="w"> </span><span class="o">{</span>
@@ -271,14 +271,14 @@ do_configure:append<span class="o">()</span><span class="w"> </span><span class=
 <div class="highlight-none notranslate"><div class="highlight"><pre><span></span>/dts-v1/;
 
 / {
-        compatible = &quot;system-device-tree-v1&quot;;
+        compatible = "system-device-tree-v1";
         lops {
                 lop_&lt;number&gt; {
-                        compatible = &quot;system-device-tree-v1,lop,&lt;lop type&gt;&quot;;   // compatible 注明 lop 的类型
+                        compatible = "system-device-tree-v1,lop,&lt;lop type&gt;";   // compatible 注明 lop 的类型
                         &lt;lop specific properties&gt;;
                 };
                 lop_&lt;number&gt; {
-                        compatible = &quot;system-device-tree-v1,lop,&lt;lop type&gt;&quot;;
+                        compatible = "system-device-tree-v1,lop,&lt;lop type&gt;";
                         &lt;lop specific properties&gt;;
                 };
         };
@@ -295,26 +295,26 @@ do_configure:append<span class="o">()</span><span class="w"> </span><span class=
 <p>具体用法可参考：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>//<span class="w"> </span>重命名<span class="w"> </span>/cpus_r5<span class="w"> </span>节点为<span class="w"> </span>/cpus
 lop_1<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/cpus_r5/::/cpus/&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/cpus_r5/::/cpus/"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 //<span class="w"> </span>删除<span class="w"> </span>/cpus_r5<span class="w"> </span>节点
 lop_2<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/cpus_r5/::&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/cpus_r5/::"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 //<span class="w"> </span>移动<span class="w"> </span>/cpus_r5<span class="w"> </span>节点到<span class="w"> </span>/soc/cpus_r5
 lop_3<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/cpus_r5::/soc/cpus_r5&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/cpus_r5::/soc/cpus_r5"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 //<span class="w"> </span>将<span class="w"> </span>memory@800000000<span class="w"> </span>中的<span class="w"> </span>reg<span class="w"> </span>修改为<span class="w"> </span>modify_val<span class="w"> </span>中的<span class="w"> </span>reg
 lop_4<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/memory@800000000:reg:&amp;modify_val#reg&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/memory@800000000:reg:&amp;modify_val#reg"</span><span class="p">;</span>
 <span class="w">      </span>modify_val<span class="w"> </span><span class="o">{</span>
 <span class="w">          </span><span class="nv">reg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>&lt;0x0<span class="w"> </span>0x00000000<span class="w"> </span>0x0<span class="w"> </span>0x200000&gt;<span class="p">;</span>
 <span class="w">      </span><span class="o">}</span><span class="p">;</span>
@@ -322,14 +322,14 @@ lop_4<span class="w"> </span><span class="o">{</span>
 
 //<span class="w"> </span>为<span class="w"> </span>/soc/serial@7e201000<span class="w"> </span>节点添加<span class="w"> </span>my-prop<span class="w"> </span><span class="o">=</span><span class="w"> </span>okay
 lop_5<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/soc/serial@7e201000:my-prop:okay&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/soc/serial@7e201000:my-prop:okay"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 //<span class="w"> </span>修改<span class="w"> </span>/soc/serial@7e201000<span class="w"> </span>的<span class="w"> </span>my-prop<span class="w"> </span>为<span class="w"> </span>disable
 lop_6<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/soc/serial@7e201000:my-prop:disable&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/soc/serial@7e201000:my-prop:disable"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 </pre></div>
 </div>
@@ -337,12 +337,12 @@ lop_6<span class="w"> </span><span class="o">{</span>
 <li><p><strong>node add</strong></p>
 <p>添加节点，例如添加 <code class="docutils literal notranslate"><span class="pre">mcs&#64;70000000</span></code> 到 /reserved-memory/ 中：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>lop_1<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,add&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">node_src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;mcs@70000000&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">node_dest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/reserved-memory/&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,add"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">node_src</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mcs@70000000"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">node_dest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/reserved-memory/"</span><span class="p">;</span>
 <span class="w">      </span>mcs@70000000<span class="w"> </span><span class="o">{</span>
 <span class="w">          </span><span class="nv">reg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>&lt;0x00<span class="w"> </span>0x70000000<span class="w"> </span>0x00<span class="w"> </span>0x10000000&gt;<span class="p">;</span>
-<span class="w">          </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;mcs_mem&quot;</span><span class="p">;</span>
+<span class="w">          </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mcs_mem"</span><span class="p">;</span>
 <span class="w">          </span>no-map<span class="p">;</span>
 <span class="w">      </span><span class="o">}</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
@@ -351,26 +351,26 @@ lop_6<span class="w"> </span><span class="o">{</span>
 </li>
 <li><p><strong>output</strong></p>
 <p>将指定的 nodes 输出到 output 中（源文件不会被修改），output 可以指定为 dts 也可以指定为 dtb，而且 nodes 支持正则匹配。</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>//<span class="w"> </span>将<span class="w"> </span><span class="s2">&quot;reserved-memory&quot;</span>,<span class="w"> </span><span class="s2">&quot;cpu1&quot;</span>,<span class="w"> </span><span class="s2">&quot;ipi1&quot;</span><span class="w"> </span>节点输出到<span class="w"> </span>test.dtb
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>//<span class="w"> </span>将<span class="w"> </span><span class="s2">"reserved-memory"</span>,<span class="w"> </span><span class="s2">"cpu1"</span>,<span class="w"> </span><span class="s2">"ipi1"</span><span class="w"> </span>节点输出到<span class="w"> </span>test.dtb
 lop_1<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,output&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">outfile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;test.dtb&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;reserved-memory&quot;</span>,<span class="w"> </span><span class="s2">&quot;cpu1&quot;</span>,<span class="w"> </span><span class="s2">&quot;ipi1&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,output"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">outfile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test.dtb"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"reserved-memory"</span>,<span class="w"> </span><span class="s2">"cpu1"</span>,<span class="w"> </span><span class="s2">"ipi1"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 //<span class="w"> </span>所有的节点都输出到<span class="w"> </span>test.dtb
 lop_2<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,output&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">outfile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;test.dtb&quot;</span><span class="p">;</span>
-<span class="w">      </span>//<span class="w"> </span>*<span class="w"> </span>is<span class="w"> </span><span class="s2">&quot;all nodes&quot;</span>
-<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;*&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,output"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">outfile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test.dtb"</span><span class="p">;</span>
+<span class="w">      </span>//<span class="w"> </span>*<span class="w"> </span>is<span class="w"> </span><span class="s2">"all nodes"</span>
+<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"*"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 //<span class="w"> </span>所有<span class="w"> </span>testprop<span class="w"> </span>为<span class="w"> </span>testvalue<span class="w"> </span>的<span class="w"> </span>axi<span class="w"> </span>节点都输出到<span class="w"> </span>test.dts
 lop_3<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,output&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">outfile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;test.dts&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;axi.*:testprop:testvalue&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,output"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">outfile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test.dts"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"axi.*:testprop:testvalue"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 </pre></div>
 </div>
@@ -380,44 +380,44 @@ lop_3<span class="w"> </span><span class="o">{</span>
 <p>select 的语法跟 modify 操作的语法相同：<code class="docutils literal notranslate"><span class="pre">select_*</span> <span class="pre">=</span> <span class="pre">&quot;&lt;path</span> <span class="pre">to</span> <span class="pre">node&gt;:&lt;property&gt;:&lt;value&gt;&quot;</span></code></p>
 <p>示例一：选择满足 select_1 或满足 select_2 的节点，类似于 <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(node1</span> <span class="pre">||</span> <span class="pre">node2)</span></code> ：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>//<span class="w"> </span><span class="k">for</span><span class="w"> </span>node1
-<span class="nv">select_1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/path/or/regex/to/nodes:prop:val&quot;</span><span class="p">;</span>
+<span class="nv">select_1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/path/or/regex/to/nodes:prop:val"</span><span class="p">;</span>
 
 //<span class="w"> </span><span class="k">for</span><span class="w"> </span>node2
-<span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/path/or/2nd/node/regex:prop2:val2&quot;</span><span class="p">;</span>
+<span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/path/or/2nd/node/regex:prop2:val2"</span><span class="p">;</span>
 </pre></div>
 </div>
 <p>示例二：选择同时满足 select_1 和 select_2 的节点，类似于 <code class="docutils literal notranslate"><span class="pre">if</span> <span class="pre">(node1.prop1.val1</span> <span class="pre">&amp;&amp;</span> <span class="pre">node1.prop2.val2)</span></code> ：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>//<span class="w"> </span><span class="k">for</span><span class="w"> </span>node1.prop1.val1
-<span class="nv">select_1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/path/or/regex/to/nodes:prop1:val1&quot;</span><span class="p">;</span>
+<span class="nv">select_1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/path/or/regex/to/nodes:prop1:val1"</span><span class="p">;</span>
 
 //<span class="w"> </span><span class="k">for</span><span class="w"> </span>node1.prop2.val2
-<span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;:prop2:val2&quot;</span><span class="p">;</span>
+<span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">":prop2:val2"</span><span class="p">;</span>
 </pre></div>
 </div>
 <p>由于 select 是全局的，因此用法十分灵活，也略微复杂，一些用法示例：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>lop_1<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,select-v1&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,select-v1"</span><span class="p">;</span>
 <span class="w">      </span>//<span class="w"> </span>清除前面选择的节点
 <span class="w">      </span>select_1<span class="p">;</span>
-<span class="w">      </span>//<span class="w"> </span>选择<span class="w"> </span>compatible<span class="w"> </span>为<span class="w"> </span><span class="s2">&quot;.*arm,cortex-a72.*&quot;</span>，并且<span class="w"> </span>cpu-idle-states<span class="w"> </span>为<span class="w"> </span><span class="m">3</span><span class="w"> </span>的<span class="w"> </span>cpu<span class="w"> </span>节点
-<span class="w">      </span><span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/cpus/.*:compatible:.*arm,cortex-a72.*&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">select_3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;:cpu-idle-states:3&quot;</span><span class="p">;</span>
+<span class="w">      </span>//<span class="w"> </span>选择<span class="w"> </span>compatible<span class="w"> </span>为<span class="w"> </span><span class="s2">".*arm,cortex-a72.*"</span>，并且<span class="w"> </span>cpu-idle-states<span class="w"> </span>为<span class="w"> </span><span class="m">3</span><span class="w"> </span>的<span class="w"> </span>cpu<span class="w"> </span>节点
+<span class="w">      </span><span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/cpus/.*:compatible:.*arm,cortex-a72.*"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">select_3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">":cpu-idle-states:3"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 lop_2<span class="w"> </span><span class="o">{</span>
 <span class="w">      </span>//<span class="w"> </span>modify<span class="w"> </span>的<span class="w"> </span>path<span class="w"> </span>是空，所以对之前<span class="w"> </span><span class="k">select</span><span class="w"> </span>的节点进行<span class="w"> </span>modify<span class="w"> </span>操作
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;:testprop:testvalue&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">":testprop:testvalue"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 lop_4<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,select-v1&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,select-v1"</span><span class="p">;</span>
 <span class="w">      </span>//<span class="w"> </span>清空之前的select
 <span class="w">      </span>select_1<span class="p">;</span>
-<span class="w">      </span>//<span class="w"> </span>选择<span class="w"> </span>compatible<span class="w"> </span>为<span class="w"> </span><span class="s2">&quot;.*arm,cortex-a72.*&quot;</span><span class="w"> </span>的<span class="w"> </span>cpu<span class="w"> </span>节点
+<span class="w">      </span>//<span class="w"> </span>选择<span class="w"> </span>compatible<span class="w"> </span>为<span class="w"> </span><span class="s2">".*arm,cortex-a72.*"</span><span class="w"> </span>的<span class="w"> </span>cpu<span class="w"> </span>节点
 <span class="w">      </span>//<span class="w"> </span>或<span class="w"> </span>phy-handle<span class="w"> </span>为<span class="w"> </span>0x9<span class="w"> </span>的<span class="w"> </span>axi<span class="w"> </span>节点
-<span class="w">      </span><span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/cpus/.*:compatible:.*arm,cortex-a72.*&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">select_3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/axi/.*:phy-handle:0x9&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/cpus/.*:compatible:.*arm,cortex-a72.*"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">select_3</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/axi/.*:phy-handle:0x9"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 </pre></div>
 </div>
@@ -426,20 +426,20 @@ lop_4<span class="w"> </span><span class="o">{</span>
 <p>可以在任意的 lop 中使用 cond 指定一个 select lop，并进行条件判断，若 select lop 为真，则 lop 会继续解析并执行；若 select lop 为假，则 lop 会被忽略。</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>lops<span class="w"> </span><span class="o">{</span>
 <span class="w">      </span>//<span class="w"> </span>定义一个<span class="w"> </span><span class="k">select</span><span class="w"> </span>lop，
-<span class="w">      </span>//<span class="w"> </span>判断<span class="w"> </span>device-tree<span class="w"> </span>的<span class="w"> </span>compatible<span class="w"> </span>是否为<span class="w"> </span><span class="s2">&quot;raspberrypi,4-model-b\0brcm,bcm2711&quot;</span>
+<span class="w">      </span>//<span class="w"> </span>判断<span class="w"> </span>device-tree<span class="w"> </span>的<span class="w"> </span>compatible<span class="w"> </span>是否为<span class="w"> </span><span class="s2">"raspberrypi,4-model-b\0brcm,bcm2711"</span>
 <span class="w">      </span>lop_1:<span class="w"> </span>lop_1<span class="w"> </span><span class="o">{</span>
-<span class="w">          </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,select-v1&quot;</span><span class="p">;</span>
+<span class="w">          </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,select-v1"</span><span class="p">;</span>
 <span class="w">          </span>select_1<span class="p">;</span>
-<span class="w">          </span><span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/:compatible:raspberrypi,4-model-b\0brcm,bcm2711&quot;</span><span class="p">;</span>
+<span class="w">          </span><span class="nv">select_2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/:compatible:raspberrypi,4-model-b\0brcm,bcm2711"</span><span class="p">;</span>
 <span class="w">      </span><span class="o">}</span><span class="p">;</span>
 
 <span class="w">      </span>//<span class="w"> </span>通过<span class="w"> </span>cond<span class="w"> </span>进行条件判断
 <span class="w">      </span>//<span class="w"> </span>若<span class="w"> </span><span class="k">select</span><span class="w"> </span>为真，则进行<span class="w"> </span>modify<span class="w"> </span>操作，删除<span class="w"> </span>/soc/serial@7e201a00/<span class="w"> </span>节点
 <span class="w">      </span>lop_1_1:<span class="w"> </span>lop_1_1<span class="w"> </span><span class="o">{</span>
 <span class="w">          </span>lop_1_1_1<span class="w"> </span><span class="o">{</span>
-<span class="w">                  </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
+<span class="w">                  </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
 <span class="w">                  </span><span class="nv">cond</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>&lt;<span class="p">&amp;</span>lop_1&gt;<span class="p">;</span>
-<span class="w">                  </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/soc/serial@7e201a00/::&quot;</span><span class="p">;</span>
+<span class="w">                  </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/soc/serial@7e201a00/::"</span><span class="p">;</span>
 <span class="w">          </span><span class="o">}</span><span class="p">;</span>
 <span class="w">      </span><span class="o">}</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
@@ -451,25 +451,25 @@ lop_4<span class="w"> </span><span class="o">{</span>
 <p>modify 等 lop，默认会对输入的设备树文件进行操作，如果指定了 tree 就会在对应的 node 集中进行操作，如：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>//<span class="w"> </span>创建一棵<span class="w"> </span>tree<span class="o">(</span>test-tree<span class="o">)</span>，包含<span class="w"> </span>nodes<span class="w"> </span>中指定的节点
 lop_1<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,tree&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">tree</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;test-tree&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;reserved-memory&quot;</span>,<span class="w"> </span><span class="s2">&quot;cpu1&quot;</span>,<span class="w"> </span><span class="s2">&quot;ipi1&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;reserved-memory&quot;</span>,<span class="w"> </span><span class="s2">&quot;zynqmp-rpu&quot;</span>,<span class="w"> </span><span class="s2">&quot;zynqmp_ipi1&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,tree"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">tree</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test-tree"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"reserved-memory"</span>,<span class="w"> </span><span class="s2">"cpu1"</span>,<span class="w"> </span><span class="s2">"ipi1"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"reserved-memory"</span>,<span class="w"> </span><span class="s2">"zynqmp-rpu"</span>,<span class="w"> </span><span class="s2">"zynqmp_ipi1"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 //<span class="w"> </span>针对<span class="w"> </span>test-tree<span class="w"> </span>做<span class="w"> </span>modify
 lop_2<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,modify&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">tree</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;test-tree&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;/reserved-memory:#size-cells:3&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,modify"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">tree</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test-tree"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">modify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/reserved-memory:#size-cells:3"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 
 //<span class="w"> </span>针对<span class="w"> </span>test-tree<span class="w"> </span>进行<span class="w"> </span>output<span class="w"> </span>操作，输出<span class="w"> </span>nodes<span class="w"> </span>中指定的节点
 lop_3<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,output&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">tree</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;test-tree&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">outfile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;output.dts&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;reserved-memory&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,output"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">tree</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"test-tree"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">outfile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"output.dts"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"reserved-memory"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 </pre></div>
 </div>
@@ -477,9 +477,9 @@ lop_3<span class="w"> </span><span class="o">{</span>
 <li><p><strong>print</strong></p>
 <p>print lop 可以用于增加调试打印，任何以 print 开头的property在被处理时，都会输出到 stdout。</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>lop_1<span class="w"> </span><span class="o">{</span>
-<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;system-device-tree-v1,lop,print-v1&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">print</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;print_test: print 1&quot;</span><span class="p">;</span>
-<span class="w">      </span><span class="nv">print2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;print_test: print2&quot;</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">compatible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"system-device-tree-v1,lop,print-v1"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">print</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"print_test: print 1"</span><span class="p">;</span>
+<span class="w">      </span><span class="nv">print2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"print_test: print2"</span><span class="p">;</span>
 <span class="o">}</span><span class="p">;</span>
 </pre></div>
 </div>

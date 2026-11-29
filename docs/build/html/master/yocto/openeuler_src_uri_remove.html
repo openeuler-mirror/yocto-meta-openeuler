@@ -122,19 +122,19 @@
 <h2>OPENEULER_SRC_URI_REMOVE的使用<a class="headerlink" href="#id2" title="Permalink to this heading"></a></h2>
 <p>该变量应用在bb/bbappend文件中，如果需要移除某些远程链接，只需要将远程链接的协议在该变量中设置即可。以下是一个范例：</p>
 <p>上游audit.bb文件的SRC_URI是这样的</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SRC_URI</span> <span class="o">=</span> <span class="s2">&quot;git://github.com/linux-audit/$</span><span class="si">{BPN}</span><span class="s2">-userspace.git;branch=master;protocol=https </span><span class="se">\</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SRC_URI</span> <span class="o">=</span> <span class="s2">"git://github.com/linux-audit/$</span><span class="si">{BPN}</span><span class="s2">-userspace.git;branch=master;protocol=https </span><span class="se">\</span>
 <span class="s2">       file://Fixed-swig-host-contamination-issue.patch </span><span class="se">\</span>
 <span class="s2">       file://0001-Replace-__attribute_malloc__-with-__attribute__-__ma.patch </span><span class="se">\</span>
 <span class="s2">       file://auditd </span><span class="se">\</span>
 <span class="s2">       file://auditd.service </span><span class="se">\</span>
 <span class="s2">       file://audit-volatile.conf </span><span class="se">\</span>
-<span class="s2">&quot;</span>
+<span class="s2">"</span>
 </pre></div>
 </div>
 <p>那么在audit.bbappend文件中SRC_URI是这样设置的</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">OPENEULER_SRC_URI_REMOVE</span> <span class="o">=</span> <span class="s2">&quot;git&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">OPENEULER_SRC_URI_REMOVE</span> <span class="o">=</span> <span class="s2">"git"</span>
 
-<span class="n">SRC_URI</span> <span class="o">+=</span> <span class="s2">&quot; </span><span class="se">\</span>
+<span class="n">SRC_URI</span> <span class="o">+=</span> <span class="s2">" </span><span class="se">\</span>
 <span class="s2">    file://audit-$</span><span class="si">{PV}</span><span class="s2">.tar.gz </span><span class="se">\</span>
 <span class="s2">    file://bugfix-audit-support-armv7b.patch </span><span class="se">\</span>
 <span class="s2">    file://bugfix-audit-userspace-missing-syscalls-for-aarm64.patch </span><span class="se">\</span>
@@ -143,12 +143,12 @@
 <span class="s2">    file://auditd.conf </span><span class="se">\</span>
 <span class="s2">    file://audit.rules </span><span class="se">\</span>
 <span class="s2">    file://backport-auditswig.i-avoid-setter-generation-for-audit_rule_d.patch </span><span class="se">\</span>
-<span class="s2">    &quot;</span>
+<span class="s2">    "</span>
 </pre></div>
 </div>
 <p>从以上的改动可以看到，即使将 <cite>git://github.com/linux-audit/${BPN}-userspace.git;branch=master;protocol=https`改为 `file://audit-${PV}.tar.gz</cite>
 并没有使用</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SRC_URI</span><span class="p">:</span><span class="n">remove</span> <span class="o">+=</span> <span class="s2">&quot;git://github.com/linux-audit/$</span><span class="si">{BPN}</span><span class="s2">-userspace.git;branch=master;protocol=https&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SRC_URI</span><span class="p">:</span><span class="n">remove</span> <span class="o">+=</span> <span class="s2">"git://github.com/linux-audit/$</span><span class="si">{BPN}</span><span class="s2">-userspace.git;branch=master;protocol=https"</span>
 </pre></div>
 </div>
 <p>而是直接用 <cite>OPENEULER_SRC_URI_REMOVE = “git”</cite>，这也是我们推荐的做法。</p>
@@ -158,20 +158,20 @@
 </div>
 <p>该变量的处理是在openeuler.bbclass中以匿名函数进行的，因此在解析阶段会将SRC_URI的值处理好，因此其作用域是构建全流程的，以下是其处理代码，打开yocto-meta-openeuler/meta-openeuler/classes/openeuler.classes</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># src_uri_set is used to remove some URLs from SRC_URI through</span>
-<span class="c1"># OPENEULER_SRC_URI_REMOVE, because we don&#39;t want to download from</span>
+<span class="c1"># OPENEULER_SRC_URI_REMOVE, because we don't want to download from</span>
 <span class="c1"># these URLs</span>
 <span class="n">python</span> <span class="p">()</span> <span class="p">{</span>
-    <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s1">&#39;OPENEULER_SRC_URI_REMOVE&#39;</span><span class="p">):</span>
-        <span class="n">REMOVELIST</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s1">&#39;OPENEULER_SRC_URI_REMOVE&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39; &#39;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s1">'OPENEULER_SRC_URI_REMOVE'</span><span class="p">):</span>
+        <span class="n">REMOVELIST</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s1">'OPENEULER_SRC_URI_REMOVE'</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">' '</span><span class="p">)</span>
         <span class="n">URI</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s1">&#39;SRC_URI&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39; &#39;</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s1">'SRC_URI'</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">' '</span><span class="p">):</span>
             <span class="n">URI</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
             <span class="k">for</span> <span class="n">removeItem</span> <span class="ow">in</span> <span class="n">REMOVELIST</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">removeItem</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
                     <span class="n">URI</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
                     <span class="k">break</span>
-        <span class="n">URI</span> <span class="o">=</span> <span class="s1">&#39; &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">URI</span><span class="p">)</span>
-        <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s1">&#39;SRC_URI&#39;</span><span class="p">,</span> <span class="n">URI</span><span class="p">)</span>
+        <span class="n">URI</span> <span class="o">=</span> <span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">URI</span><span class="p">)</span>
+        <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s1">'SRC_URI'</span><span class="p">,</span> <span class="n">URI</span><span class="p">)</span>
 <span class="p">}</span>
 </pre></div>
 </div>

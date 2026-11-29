@@ -130,20 +130,20 @@
 <div><ul class="simple">
 <li><p>OPENEULER_LOCAL_NAME: 软件包本地名称，即软件包在本地路径名称，该值默认与BPN保持一致，查看其定义文件&lt;meta-openeuler/conf/distro/openeuler.conf&gt;，但是我们有时候配方名称并不一定与软件包目录名一致，当出现这样的现象时需要设置该值，例如：对于配方astra-camera-msgs_1.0.1来说，其BPN为astra-camera-msgs，但是其仓名为：hieuler_3rdparty_sensors，则需要设置:</p></li>
 </ul>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">OPENEULER_LOCAL_NAME</span> <span class="o">=</span> <span class="s2">&quot;hieuler_3rdparty_sensors&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">OPENEULER_LOCAL_NAME</span> <span class="o">=</span> <span class="s2">"hieuler_3rdparty_sensors"</span>
 </pre></div>
 </div>
 <ul class="simple">
 <li><p>OPENEULER_REPO_NAMES: openeuler_fetch调用时实际用到的变量名，默认设置为OPENEULER_LOCAL_NAME，可追加不同的软件包名到此变量实现多仓下载，名称之间用空格隔开，其真实应用代码如下：</p></li>
 </ul>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">repo_list</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s2">&quot;OPENEULER_REPO_NAMES&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">repo_list</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s2">"OPENEULER_REPO_NAMES"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">repo_name</span> <span class="ow">in</span> <span class="n">repo_list</span><span class="p">:</span>
     <span class="c1"># download code from openEuler</span>
     <span class="n">openeuler_fetch</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="n">repo_name</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>如果一个配方有涉及到多个源码包仓，则将所有的源码包仓名全部加到OPENEULER_REPO_NAMES中，如下：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">OPENEULER_REPO_NAMES</span> <span class="o">=</span> <span class="s2">&quot;src-kernel-$</span><span class="si">{PV}</span><span class="s2"> kernel-$</span><span class="si">{PV}</span><span class="s2">&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">OPENEULER_REPO_NAMES</span> <span class="o">=</span> <span class="s2">"src-kernel-$</span><span class="si">{PV}</span><span class="s2"> kernel-$</span><span class="si">{PV}</span><span class="s2">"</span>
 </pre></div>
 </div>
 <ul class="simple">
@@ -178,16 +178,16 @@
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># main bbfile: yocto-poky/meta/recipes-support/libpcre/libpcre2_10.36.bb</span>
 
 <span class="c1"># version in openeuler</span>
-<span class="n">PV</span> <span class="o">=</span> <span class="s2">&quot;10.42&quot;</span>
-<span class="n">LIC_FILES_CHKSUM</span> <span class="o">=</span> <span class="s2">&quot;file://LICENCE;md5=41bfb977e4933c506588724ce69bf5d2&quot;</span>
+<span class="n">PV</span> <span class="o">=</span> <span class="s2">"10.42"</span>
+<span class="n">LIC_FILES_CHKSUM</span> <span class="o">=</span> <span class="s2">"file://LICENCE;md5=41bfb977e4933c506588724ce69bf5d2"</span>
 
-<span class="n">OPENEULER_REPO_NAME</span> <span class="o">=</span> <span class="s2">&quot;pcre2&quot;</span>
+<span class="n">OPENEULER_REPO_NAME</span> <span class="o">=</span> <span class="s2">"pcre2"</span>
 </pre></div>
 </div>
 <p><strong>情形三：构建依赖不通过depends指定，而是通过SRC_URI指定</strong></p>
 <p>构建一个软件包时可能会从多个仓下获取源码，即不能直接通过depends添加依赖，此时需要设置OPENEULER_REPO_NAMES，追加需要依赖的包，例如：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># multi-repos are required to build dsoftbus</span>
-<span class="n">OPENEULER_REPO_NAMES</span> <span class="o">=</span> <span class="s2">&quot;yocto-embedded-tools dsoftbus_standard embedded-ipc dsoftbus&quot;</span>
+<span class="n">OPENEULER_REPO_NAMES</span> <span class="o">=</span> <span class="s2">"yocto-embedded-tools dsoftbus_standard embedded-ipc dsoftbus"</span>
 </pre></div>
 </div>
 <p>通过OPENEULER_REPO_NAMES设置好需要依赖的包，同时列表中的包需要在manifest.yaml中有相关信息的记录，以以上的列表为例，我们需要在manifest.yaml中有关于yocto-embedded-tools的包信息，

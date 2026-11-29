@@ -270,9 +270,9 @@
 <p><code class="docutils literal notranslate"><span class="pre">TopicExecutor</span></code> 在动作分发器节点中创建并初始化：</p>
 <p><a class="reference external" href="https://atomgit.com/openeuler/IB_Robot/blob/master/src/action_dispatch/action_dispatch/action_dispatcher_node.py#L153-L157">src/action_dispatch/action_dispatch/action_dispatcher_node.py:153-157</a></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 5. Executor (Topic-based)</span>
-<span class="bp">self</span><span class="o">.</span><span class="n">_executor</span> <span class="o">=</span> <span class="n">TopicExecutor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;action_specs&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_action_specs</span><span class="p">})</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">_executor</span> <span class="o">=</span> <span class="n">TopicExecutor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="p">{</span><span class="s2">"action_specs"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_action_specs</span><span class="p">})</span>
 <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_executor</span><span class="o">.</span><span class="n">initialize</span><span class="p">():</span>
-    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">&quot;Failed to initialize TopicExecutor&quot;</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Failed to initialize TopicExecutor"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>执行器从 contract 接收 <code class="docutils literal notranslate"><span class="pre">action_specs</span></code>，这些 specs 定义 topic 名称和消息类型。它使用 Reliable 和 Volatile durability 的默认 QoS 初始化 publishers，确保 <code class="docutils literal notranslate"><span class="pre">ros2_control</span></code> 命令订阅者接受实时动作 topics <a class="reference external" href="https://atomgit.com/openeuler/IB_Robot/blob/master/src/action_dispatch/action_dispatch/topic_executor.py#L31-L33">src/action_dispatch/action_dispatch/topic_executor.py:31-33</a>。</p>
@@ -282,9 +282,9 @@
 <p>每次控制循环迭代时，分发器调用 <code class="docutils literal notranslate"><span class="pre">self._executor.execute(action)</span></code>：</p>
 <p><a class="reference external" href="https://atomgit.com/openeuler/IB_Robot/blob/master/src/action_dispatch/action_dispatch/topic_executor.py#L51-L55">src/action_dispatch/action_dispatch/topic_executor.py:51-55</a></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">execute</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">metadata</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Route action to publishers.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Route action to publishers."""</span>
     <span class="n">metadata</span> <span class="o">=</span> <span class="n">metadata</span> <span class="ow">or</span> <span class="p">{}</span>
-    <span class="n">request_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;request_id&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">))</span>
+    <span class="n">request_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"request_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
     <span class="c1"># ...</span>
 </pre></div>
 </div>
@@ -340,7 +340,7 @@
 </table>
 <p><a class="reference external" href="https://atomgit.com/openeuler/IB_Robot/blob/master/src/action_dispatch/action_dispatch/topic_executor.py#L87-L94">src/action_dispatch/action_dispatch/topic_executor.py:87-94</a></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">_trace</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-    <span class="s2">&quot;[action_topic_publish] request_id=</span><span class="si">%s</span><span class="s2"> index=</span><span class="si">%d</span><span class="s2"> topic=</span><span class="si">%s</span><span class="s2"> values=</span><span class="si">%d</span><span class="s2"> queue_size=</span><span class="si">%d</span><span class="s2">&quot;</span><span class="p">,</span>
+    <span class="s2">"[action_topic_publish] request_id=</span><span class="si">%s</span><span class="s2"> index=</span><span class="si">%d</span><span class="s2"> topic=</span><span class="si">%s</span><span class="s2"> values=</span><span class="si">%d</span><span class="s2"> queue_size=</span><span class="si">%d</span><span class="s2">"</span><span class="p">,</span>
     <span class="n">request_id</span><span class="p">,</span>
     <span class="n">execute_index</span><span class="p">,</span>
     <span class="n">topic</span><span class="p">,</span>

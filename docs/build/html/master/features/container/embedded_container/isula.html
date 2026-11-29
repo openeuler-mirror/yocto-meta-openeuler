@@ -237,7 +237,7 @@ shim v2、SELinux、devmapper等功能，可裁剪到约20 MB。</p></li>
 <h2>构建带有iSula的openEuler Embedded镜像<a class="headerlink" href="#isulaopeneuler-embedded" title="Permalink to this heading"></a></h2>
 <p>openEuler Embedded标准镜像默认不集成iSula容器引擎。
 如果需要集成isulad，可以在 <code class="docutils literal notranslate"><span class="pre">local.conf</span></code> 中添加：</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>DISTRO_FEATURES:append<span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot; isulad &quot;</span>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>DISTRO_FEATURES:append<span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">" isulad "</span>
 </pre></div>
 </div>
 <p>也可以通过oebuild在生成构建目录时选择 <code class="docutils literal notranslate"><span class="pre">isulad</span></code> 特性：</p>
@@ -273,8 +273,8 @@ shim v2、SELinux、devmapper等功能，可裁剪到约20 MB。</p></li>
 </div>
 <p>如果需要从公共镜像仓库拉取镜像，先配置镜像源。编辑 <code class="docutils literal notranslate"><span class="pre">/etc/isulad/daemon.json</span></code>，
 在 <code class="docutils literal notranslate"><span class="pre">registry-mirrors</span></code> 中添加镜像源地址，例如：</p>
-<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">&quot;registry-mirrors&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-<span class="w">    </span><span class="s2">&quot;docker.io&quot;</span>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="nt">"registry-mirrors"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="s2">"docker.io"</span>
 <span class="p">]</span>
 </pre></div>
 </div>
@@ -324,20 +324,20 @@ shim v2、SELinux、devmapper等功能，可裁剪到约20 MB。</p></li>
 <p><code class="docutils literal notranslate"><span class="pre">isula</span> <span class="pre">info</span></code> 中应能看到 <code class="docutils literal notranslate"><span class="pre">Server</span> <span class="pre">Version:</span> <span class="pre">2.1.6</span></code> 和
 <code class="docutils literal notranslate"><span class="pre">Storage</span> <span class="pre">Driver:</span> <span class="pre">overlay2</span></code> （具体字段以实际版本为准）。</p>
 <p><strong>2. 确认默认运行时为lcr</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>grep<span class="w"> </span><span class="s1">&#39;\&quot;default-runtime\&quot;&#39;</span><span class="w"> </span>/etc/isulad/daemon.json
-<span class="go">    &quot;default-runtime&quot;: &quot;lcr&quot;,</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>grep<span class="w"> </span><span class="s1">'\"default-runtime\"'</span><span class="w"> </span>/etc/isulad/daemon.json
+<span class="go">    "default-runtime": "lcr",</span>
 </pre></div>
 </div>
 <p>也可以运行一个容器后查看其运行时：</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>isula<span class="w"> </span>run<span class="w"> </span>-itd<span class="w"> </span>--name<span class="w"> </span>demo<span class="w"> </span>busybox<span class="w"> </span>sh
-<span class="gp">$ </span>isula<span class="w"> </span>ps<span class="w"> </span>-a<span class="w"> </span>--format<span class="w"> </span><span class="s2">&quot;{{.Runtime}}&quot;</span>
+<span class="gp">$ </span>isula<span class="w"> </span>ps<span class="w"> </span>-a<span class="w"> </span>--format<span class="w"> </span><span class="s2">"{{.Runtime}}"</span>
 </pre></div>
 </div>
 <p>输出应为 <code class="docutils literal notranslate"><span class="pre">lcr</span></code>。</p>
 <p><strong>3. 验证基本生命周期</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>isula<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>busybox<span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">&quot;hello isula&quot;</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>isula<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>busybox<span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"hello isula"</span>
 <span class="go">hello isula</span>
-<span class="gp">$ </span>isula<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>demo<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;uname -a; echo inside-container&#39;</span>
+<span class="gp">$ </span>isula<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-it<span class="w"> </span>demo<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'uname -a; echo inside-container'</span>
 <span class="gp">$ </span>isula<span class="w"> </span>stats<span class="w"> </span>--no-stream<span class="w"> </span>demo
 <span class="gp">$ </span>isula<span class="w"> </span>inspect<span class="w"> </span>demo<span class="w"> </span><span class="p">|</span><span class="w"> </span>head
 <span class="gp">$ </span>isula<span class="w"> </span>logs<span class="w"> </span>demo
@@ -355,7 +355,7 @@ shim v2、SELinux、devmapper等功能，可裁剪到约20 MB。</p></li>
 </div>
 <p><strong>5. 验证卷和网络</strong></p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>isula<span class="w"> </span>volume<span class="w"> </span>create<span class="w"> </span>testvol
-<span class="gp">$ </span>isula<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>testvol:/data<span class="w"> </span>busybox<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;echo data &gt; /data/test; cat /data/test&#39;</span>
+<span class="gp">$ </span>isula<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-v<span class="w"> </span>testvol:/data<span class="w"> </span>busybox<span class="w"> </span>sh<span class="w"> </span>-c<span class="w"> </span><span class="s1">'echo data &gt; /data/test; cat /data/test'</span>
 <span class="gp">$ </span>isula<span class="w"> </span>volume<span class="w"> </span>ls
 <span class="gp">$ </span>isula<span class="w"> </span>network<span class="w"> </span>ls
 </pre></div>

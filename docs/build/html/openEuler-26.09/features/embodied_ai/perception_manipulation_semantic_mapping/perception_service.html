@@ -235,10 +235,10 @@
 <p><code class="docutils literal notranslate"><span class="pre">PerceptionServiceNode</span></code> 初始化话题、超时与相机命名空间的参数，并通过线程信号量管理并发请求：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">PerceptionServiceNode</span><span class="p">(</span><span class="n">Node</span><span class="p">):</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">parameter_overrides</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="s2">&quot;perception_service_node&quot;</span><span class="p">,</span> <span class="n">parameter_overrides</span><span class="o">=</span><span class="n">parameter_overrides</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">declare_parameter</span><span class="p">(</span><span class="s2">&quot;request_topic&quot;</span><span class="p">,</span> <span class="s2">&quot;/embodied/perception_request&quot;</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">declare_parameter</span><span class="p">(</span><span class="s2">&quot;text_input_topic&quot;</span><span class="p">,</span> <span class="s2">&quot;/embodied/perception_text&quot;</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">declare_parameter</span><span class="p">(</span><span class="s2">&quot;result_topic&quot;</span><span class="p">,</span> <span class="s2">&quot;/embodied/perception_result&quot;</span><span class="p">)</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="s2">"perception_service_node"</span><span class="p">,</span> <span class="n">parameter_overrides</span><span class="o">=</span><span class="n">parameter_overrides</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">declare_parameter</span><span class="p">(</span><span class="s2">"request_topic"</span><span class="p">,</span> <span class="s2">"/embodied/perception_request"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">declare_parameter</span><span class="p">(</span><span class="s2">"text_input_topic"</span><span class="p">,</span> <span class="s2">"/embodied/perception_text"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">declare_parameter</span><span class="p">(</span><span class="s2">"result_topic"</span><span class="p">,</span> <span class="s2">"/embodied/perception_result"</span><span class="p">)</span>
         <span class="o">...</span>
 </pre></div>
 </div>
@@ -254,11 +254,11 @@
 <p><code class="docutils literal notranslate"><span class="pre">RAMPlusAdapter</span></code> 处理预处理（缩放到 384x384、ImageNet 归一化）以及对 4,585 个标签类别的 sigmoid 分数阈值过滤。</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">RAMPlusAdapter</span><span class="p">(</span><span class="n">PerceptionAdapter</span><span class="p">):</span>
     <span class="n">identity</span> <span class="o">=</span> <span class="n">AdapterIdentity</span><span class="p">(</span>
-        <span class="n">model_type</span><span class="o">=</span><span class="s2">&quot;ram_plus&quot;</span><span class="p">,</span>
+        <span class="n">model_type</span><span class="o">=</span><span class="s2">"ram_plus"</span><span class="p">,</span>
         <span class="n">preprocessing</span><span class="o">=</span><span class="n">RAM_PLUS_PREPROCESSING</span><span class="p">,</span>
         <span class="n">postprocessing</span><span class="o">=</span><span class="n">RAM_PLUS_POSTPROCESSING</span><span class="p">,</span>
-        <span class="n">supported_deployments</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">&quot;torch_cpu&quot;</span><span class="p">,</span> <span class="s2">&quot;torch_cuda&quot;</span><span class="p">,</span> <span class="s2">&quot;ascend_310p&quot;</span><span class="p">,</span> <span class="s2">&quot;ascend_310b&quot;</span><span class="p">}),</span>
-        <span class="n">operation</span><span class="o">=</span><span class="s2">&quot;recognize_tags&quot;</span><span class="p">,</span>
+        <span class="n">supported_deployments</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">({</span><span class="s2">"torch_cpu"</span><span class="p">,</span> <span class="s2">"torch_cuda"</span><span class="p">,</span> <span class="s2">"ascend_310p"</span><span class="p">,</span> <span class="s2">"ascend_310b"</span><span class="p">}),</span>
+        <span class="n">operation</span><span class="o">=</span><span class="s2">"recognize_tags"</span><span class="p">,</span>
     <span class="p">)</span>
 </pre></div>
 </div>
@@ -271,11 +271,11 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">GroundedSAM2Wrapper</span><span class="p">:</span>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">device</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;cuda&quot;</span><span class="p">,</span>
-        <span class="n">sam_checkpoint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;grounded_sam2_swint_ogc/assets/sam2.1_hiera_tiny.pt&quot;</span><span class="p">,</span>
-        <span class="n">sam_config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;configs/sam2.1/sam2.1_hiera_t.yaml&quot;</span><span class="p">,</span>
-        <span class="n">gdino_checkpoint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;grounded_sam2_swint_ogc/assets/groundingdino_swint_ogc.pth&quot;</span><span class="p">,</span>
-        <span class="n">gdino_text_encoder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;grounded_sam2_swint_ogc/assets/bert-base-uncased&quot;</span><span class="p">,</span>
+        <span class="n">device</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"cuda"</span><span class="p">,</span>
+        <span class="n">sam_checkpoint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"grounded_sam2_swint_ogc/assets/sam2.1_hiera_tiny.pt"</span><span class="p">,</span>
+        <span class="n">sam_config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"configs/sam2.1/sam2.1_hiera_t.yaml"</span><span class="p">,</span>
+        <span class="n">gdino_checkpoint</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"grounded_sam2_swint_ogc/assets/groundingdino_swint_ogc.pth"</span><span class="p">,</span>
+        <span class="n">gdino_text_encoder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"grounded_sam2_swint_ogc/assets/bert-base-uncased"</span><span class="p">,</span>
         <span class="n">model_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="o">...</span>

@@ -426,28 +426,28 @@
 <p>服务器将操作员的提示嵌入到 bag 的 <code class="docutils literal notranslate"><span class="pre">metadata.yaml</span></code> 文件中，供下游数据集转换使用。</p>
 <p><strong>实现</strong> <a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/episode_recorder.py#L641-L677">episode_recorder.py:641-677</a>：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">_write_episode_metadata</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">bag_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Patch the bag&#39;s metadata.yaml with the operator prompt (best-effort).</span>
+<span class="w">    </span><span class="sd">"""Patch the bag's metadata.yaml with the operator prompt (best-effort).</span>
 
 <span class="sd">    Retries multiple times to handle storage backend flush delays.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">prompt</span><span class="p">:</span>
         <span class="k">return</span>
-    <span class="n">meta_path</span> <span class="o">=</span> <span class="n">bag_dir</span> <span class="o">/</span> <span class="s2">&quot;metadata.yaml&quot;</span>
+    <span class="n">meta_path</span> <span class="o">=</span> <span class="n">bag_dir</span> <span class="o">/</span> <span class="s2">"metadata.yaml"</span>
     <span class="c1"># Retry logic for storage backend flush</span>
     <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">METADATA_RETRIES</span><span class="p">):</span>  <span class="c1"># 20 retries</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="k">with</span> <span class="n">meta_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;r&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">meta_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"r"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
                 <span class="n">meta</span> <span class="o">=</span> <span class="n">yaml</span><span class="o">.</span><span class="n">safe_load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-            <span class="n">info</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;rosbag2_bagfile_information&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-            <span class="n">custom</span> <span class="o">=</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;custom_data&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="n">info</span> <span class="o">=</span> <span class="n">meta</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rosbag2_bagfile_information"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+            <span class="n">custom</span> <span class="o">=</span> <span class="n">info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"custom_data"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
 
             <span class="c1"># Store under lerobot.operator_prompt key</span>
-            <span class="n">custom</span><span class="p">[</span><span class="s2">&quot;lerobot.operator_prompt&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
-            <span class="n">info</span><span class="p">[</span><span class="s2">&quot;custom_data&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">custom</span>
-            <span class="n">meta</span><span class="p">[</span><span class="s2">&quot;rosbag2_bagfile_information&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">info</span>
+            <span class="n">custom</span><span class="p">[</span><span class="s2">"lerobot.operator_prompt"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
+            <span class="n">info</span><span class="p">[</span><span class="s2">"custom_data"</span><span class="p">]</span> <span class="o">=</span> <span class="n">custom</span>
+            <span class="n">meta</span><span class="p">[</span><span class="s2">"rosbag2_bagfile_information"</span><span class="p">]</span> <span class="o">=</span> <span class="n">info</span>
 
             <span class="c1"># Write back atomically</span>
-            <span class="k">with</span> <span class="n">meta_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;w&quot;</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="k">with</span> <span class="n">meta_path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
                 <span class="n">yaml</span><span class="o">.</span><span class="n">safe_dump</span><span class="p">(</span><span class="n">meta</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span>
             <span class="k">return</span>  <span class="c1"># Success</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="n">yaml</span><span class="o">.</span><span class="n">YAMLError</span><span class="p">):</span>
@@ -458,7 +458,7 @@
 <p><strong>元数据结构</strong>：</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">rosbag2_bagfile_information</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">custom_data</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">lerobot.operator_prompt</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;get</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">can</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">table&quot;</span>
+<span class="w">    </span><span class="nt">lerobot.operator_prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"get</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">can</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">table"</span>
 </pre></div>
 </div>
 <p><strong>消费</strong>：<code class="docutils literal notranslate"><span class="pre">bag_to_lerobot</span></code> 转换器读取此提示并将其存储为 LeRobot 数据集帧中的 <code class="docutils literal notranslate"><span class="pre">task</span></code> 字段 <a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/bag_to_lerobot.py#L416-L420">bag_to_lerobot.py:416-420</a>。</p>
@@ -527,11 +527,11 @@
 </ul>
 <p><strong>交互循环</strong> <a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/record_cli.py#L87-L123">record_cli.py:87-123</a>：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">cli_loop</span><span class="p">(</span><span class="n">node</span><span class="p">):</span>
-    <span class="n">last_prompt</span> <span class="o">=</span> <span class="s2">&quot;default_task&quot;</span>
+    <span class="n">last_prompt</span> <span class="o">=</span> <span class="s2">"default_task"</span>
 
     <span class="k">while</span> <span class="n">rclpy</span><span class="o">.</span><span class="n">ok</span><span class="p">():</span>
-        <span class="n">prompt</span> <span class="o">=</span> <span class="nb">input</span><span class="p">(</span><span class="s2">&quot;Prompt &gt; &quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">prompt</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">&#39;q&#39;</span><span class="p">,</span> <span class="s1">&#39;quit&#39;</span><span class="p">]:</span>
+        <span class="n">prompt</span> <span class="o">=</span> <span class="nb">input</span><span class="p">(</span><span class="s2">"Prompt &gt; "</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">prompt</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">'q'</span><span class="p">,</span> <span class="s1">'quit'</span><span class="p">]:</span>
             <span class="k">break</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">prompt</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
             <span class="n">prompt</span> <span class="o">=</span> <span class="n">last_prompt</span>  <span class="c1"># Reuse last prompt</span>
@@ -620,36 +620,36 @@
 </div>
 <p><strong>构建器实现</strong> <a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/recording.py#L102-L168">recording.py:102-168</a>：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">generate_episodic_recording_node</span><span class="p">(</span><span class="n">robot_config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">active_control_mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate episodic recording node using episode_recorder Action Server.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Generate episodic recording node using episode_recorder Action Server."""</span>
 
     <span class="c1"># Validate Contract exists</span>
-    <span class="n">contract</span> <span class="o">=</span> <span class="n">robot_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;contract&#39;</span><span class="p">)</span>
+    <span class="n">contract</span> <span class="o">=</span> <span class="n">robot_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'contract'</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">contract</span><span class="p">:</span>
-        <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;[ERROR] No &#39;contract&#39; section found in robot configuration.&quot;</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"[ERROR] No 'contract' section found in robot configuration."</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">[]</span>
 
     <span class="c1"># Get bag output directory</span>
-    <span class="n">recording_config</span> <span class="o">=</span> <span class="n">robot_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;recording&#39;</span><span class="p">,</span> <span class="p">{})</span>
-    <span class="n">custom_dir</span> <span class="o">=</span> <span class="n">recording_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;bag_base_dir&#39;</span><span class="p">,</span> <span class="s1">&#39;~/rosbag_demos/episodes&#39;</span><span class="p">)</span>
+    <span class="n">recording_config</span> <span class="o">=</span> <span class="n">robot_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'recording'</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="n">custom_dir</span> <span class="o">=</span> <span class="n">recording_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'bag_base_dir'</span><span class="p">,</span> <span class="s1">'~/rosbag_demos/episodes'</span><span class="p">)</span>
     <span class="n">bag_base_dir</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">custom_dir</span><span class="p">)</span>
 
     <span class="c1"># Get robot_config file path (Single Source of Truth)</span>
-    <span class="n">robot_config_path</span> <span class="o">=</span> <span class="n">robot_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;_config_path&#39;</span><span class="p">,</span> <span class="s1">&#39;&#39;</span><span class="p">)</span>
+    <span class="n">robot_config_path</span> <span class="o">=</span> <span class="n">robot_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'_config_path'</span><span class="p">,</span> <span class="s1">''</span><span class="p">)</span>
 
     <span class="c1"># Create episode_recorder node</span>
     <span class="n">episode_recorder_node</span> <span class="o">=</span> <span class="n">Node</span><span class="p">(</span>
-        <span class="n">package</span><span class="o">=</span><span class="s1">&#39;dataset_tools&#39;</span><span class="p">,</span>
-        <span class="n">executable</span><span class="o">=</span><span class="s1">&#39;episode_recorder&#39;</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="s1">&#39;episode_recorder&#39;</span><span class="p">,</span>
-        <span class="n">output</span><span class="o">=</span><span class="s1">&#39;screen&#39;</span><span class="p">,</span>
+        <span class="n">package</span><span class="o">=</span><span class="s1">'dataset_tools'</span><span class="p">,</span>
+        <span class="n">executable</span><span class="o">=</span><span class="s1">'episode_recorder'</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s1">'episode_recorder'</span><span class="p">,</span>
+        <span class="n">output</span><span class="o">=</span><span class="s1">'screen'</span><span class="p">,</span>
         <span class="n">parameters</span><span class="o">=</span><span class="p">[</span>
-            <span class="p">{</span><span class="s1">&#39;robot_config_path&#39;</span><span class="p">:</span> <span class="n">robot_config_path</span><span class="p">},</span>
-            <span class="p">{</span><span class="s1">&#39;bag_base_dir&#39;</span><span class="p">:</span> <span class="n">bag_base_dir</span><span class="p">},</span>
+            <span class="p">{</span><span class="s1">'robot_config_path'</span><span class="p">:</span> <span class="n">robot_config_path</span><span class="p">},</span>
+            <span class="p">{</span><span class="s1">'bag_base_dir'</span><span class="p">:</span> <span class="n">bag_base_dir</span><span class="p">},</span>
         <span class="p">],</span>
     <span class="p">)</span>
 
-    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;[IMPORTANT] Use SEPARATE TERMINAL to trigger recordings:&quot;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;    ros2 run dataset_tools record_cli&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"[IMPORTANT] Use SEPARATE TERMINAL to trigger recordings:"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"    ros2 run dataset_tools record_cli"</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="p">[</span><span class="n">episode_recorder_node</span><span class="p">]</span>
 </pre></div>
@@ -671,14 +671,14 @@
 </div>
 <p><strong>目录命名</strong> <a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/episode_recorder.py#L501-L517">episode_recorder.py:501-517</a>：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">_unique_bag_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate unique bag directory name based on system time.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Generate unique bag directory name based on system time."""</span>
     <span class="n">sec</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">())</span>
     <span class="n">nsec</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">sec</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1e9</span><span class="p">)</span>
-    <span class="n">base</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">sec</span><span class="si">:</span><span class="s2">010d</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">nsec</span><span class="si">:</span><span class="s2">09d</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sec</span><span class="si">:</span><span class="s2">010d</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">nsec</span><span class="si">:</span><span class="s2">09d</span><span class="si">}</span><span class="s2">"</span>
     <span class="n">bag_dir</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bag_base</span> <span class="o">/</span> <span class="n">base</span>
     <span class="n">suffix</span> <span class="o">=</span> <span class="mi">1</span>
     <span class="k">while</span> <span class="n">bag_dir</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>  <span class="c1"># Collision protection</span>
-        <span class="n">bag_dir</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bag_base</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="n">bag_dir</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bag_base</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span>
         <span class="n">suffix</span> <span class="o">+=</span> <span class="mi">1</span>
     <span class="k">return</span> <span class="n">bag_dir</span>
 </pre></div>
@@ -702,7 +702,7 @@
 <span class="w">        </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor_msgs/msg/Image</span>
 <span class="w">      </span><span class="nt">message_count</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">57</span>
 <span class="w">  </span><span class="nt">custom_data</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">lerobot.operator_prompt</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;get</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">can</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">table&quot;</span>
+<span class="w">    </span><span class="nt">lerobot.operator_prompt</span><span class="p">:</span><span class="w"> </span><span class="s">"get</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">can</span><span class="nv"> </span><span class="s">from</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">table"</span>
 </pre></div>
 </div>
 <p><strong>来源</strong>：
@@ -797,7 +797,7 @@
 <p>录制器使用带有 MCAP 存储格式的 <code class="docutils literal notranslate"><span class="pre">rosbag2_py.SequentialWriter</span></code>。</p>
 <p><strong>写入器初始化</strong> <a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/episode_recorder.py#L345-L378">episode_recorder.py:345-378</a>：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">_open_writer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">bag_uri</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">storage_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">rosbag2_py</span><span class="o">.</span><span class="n">SequentialWriter</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Open rosbag2 writer with conservative defaults and optional presets.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Open rosbag2 writer with conservative defaults and optional presets."""</span>
     <span class="n">storage_options</span> <span class="o">=</span> <span class="n">rosbag2_py</span><span class="o">.</span><span class="n">StorageOptions</span><span class="p">(</span><span class="n">uri</span><span class="o">=</span><span class="n">bag_uri</span><span class="p">,</span> <span class="n">storage_id</span><span class="o">=</span><span class="n">storage_id</span><span class="p">)</span>
 
     <span class="c1"># Optional tuning (MCAP-specific)</span>
@@ -807,8 +807,8 @@
         <span class="n">storage_options</span><span class="o">.</span><span class="n">storage_config_uri</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_storage_config_uri</span>
 
     <span class="n">converter_options</span> <span class="o">=</span> <span class="n">rosbag2_py</span><span class="o">.</span><span class="n">ConverterOptions</span><span class="p">(</span>
-        <span class="n">input_serialization_format</span><span class="o">=</span><span class="s2">&quot;cdr&quot;</span><span class="p">,</span>
-        <span class="n">output_serialization_format</span><span class="o">=</span><span class="s2">&quot;cdr&quot;</span>
+        <span class="n">input_serialization_format</span><span class="o">=</span><span class="s2">"cdr"</span><span class="p">,</span>
+        <span class="n">output_serialization_format</span><span class="o">=</span><span class="s2">"cdr"</span>
     <span class="p">)</span>
 
     <span class="n">writer</span> <span class="o">=</span> <span class="n">rosbag2_py</span><span class="o">.</span><span class="n">SequentialWriter</span><span class="p">()</span>
@@ -818,9 +818,9 @@
 </div>
 <p><strong>话题注册</strong> <a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/episode_recorder.py#L380-L386">episode_recorder.py:380-386</a>：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">_register_topic</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">topic</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">type_str</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Register a topic with the active writer (idempotent per writer).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Register a topic with the active writer (idempotent per writer)."""</span>
     <span class="n">meta</span> <span class="o">=</span> <span class="n">rosbag2_py</span><span class="o">.</span><span class="n">TopicMetadata</span><span class="p">(</span>
-        <span class="n">name</span><span class="o">=</span><span class="n">topic</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">type_str</span><span class="p">,</span> <span class="n">serialization_format</span><span class="o">=</span><span class="s2">&quot;cdr&quot;</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">topic</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="n">type_str</span><span class="p">,</span> <span class="n">serialization_format</span><span class="o">=</span><span class="s2">"cdr"</span>
     <span class="p">)</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_ws</span><span class="o">.</span><span class="n">writer</span><span class="o">.</span><span class="n">create_topic</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
 </pre></div>
@@ -847,7 +847,7 @@
 <p>服务器跟踪消息计数以进行调试：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@dataclass</span><span class="p">(</span><span class="n">slots</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_TopicCounter</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Per-topic counters.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Per-topic counters."""</span>
     <span class="n">seen</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>      <span class="c1"># Messages received by subscription</span>
     <span class="n">written</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>   <span class="c1"># Messages successfully written to bag</span>
 </pre></div>
@@ -864,7 +864,7 @@
 <h3>反馈定时器<a class="headerlink" href="#id18" title="Permalink to this heading"></a></h3>
 <p>反馈定时器在录制期间以 2 Hz <a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/episode_recorder.py#L92">episode_recorder.py:92</a> 运行：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">_start_feedback_timer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">end_time</span><span class="p">:</span> <span class="n">Time</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;(Re)create the 2 Hz feedback timer.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""(Re)create the 2 Hz feedback timer."""</span>
     <span class="n">fb</span> <span class="o">=</span> <span class="n">RecordEpisode</span><span class="o">.</span><span class="n">Feedback</span><span class="p">()</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_tick</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -876,7 +876,7 @@
         <span class="n">now</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_clock</span><span class="p">()</span><span class="o">.</span><span class="n">now</span><span class="p">()</span>
         <span class="n">remaining_ns</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">end_time</span><span class="o">.</span><span class="n">nanoseconds</span> <span class="o">-</span> <span class="n">now</span><span class="o">.</span><span class="n">nanoseconds</span><span class="p">)</span>
         <span class="n">fb</span><span class="o">.</span><span class="n">seconds_remaining</span> <span class="o">=</span> <span class="n">remaining_ns</span> <span class="o">//</span> <span class="mi">1_000_000_000</span>
-        <span class="n">fb</span><span class="o">.</span><span class="n">feedback_message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;writing… total=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_total_messages_written</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="n">fb</span><span class="o">.</span><span class="n">feedback_message</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"writing… total=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_total_messages_written</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_current_goal_handle</span><span class="o">.</span><span class="n">publish_feedback</span><span class="p">(</span><span class="n">fb</span><span class="p">)</span>
 

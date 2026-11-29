@@ -176,7 +176,7 @@ ERROR: Unable to find conf/bblayers.conf or conf/bitbake.conf. BBPATH is unset a
 </ol>
 <blockquote>
 <div><p>设置BBPATH为工程目录。</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>$ BBPATH=&quot;$HOME/hello&quot;
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>$ BBPATH="$HOME/hello"
 $ export BBPATH
 $ bitbake
 ERROR: Unable to find conf/bblayers.conf or conf/bitbake.conf. BBPATH is unset and/or not in a build directory?
@@ -204,7 +204,7 @@ ERROR: ParseError in configuration INHERITs: Could not inherit file classes/base
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>$ mkdir classes
 $ touch classes/base.bbclass
 $ bitbake
-ERROR: Please set the &#39;PERSISTENT_DIR&#39; or &#39;CACHE&#39; variable
+ERROR: Please set the 'PERSISTENT_DIR' or 'CACHE' variable
 </pre></div>
 </div>
 <p>错误提示没有配置相关变量。</p>
@@ -216,15 +216,15 @@ ERROR: Please set the &#39;PERSISTENT_DIR&#39; or &#39;CACHE&#39; variable
 <div><p>编写 <code class="file docutils literal notranslate"><span class="pre">conf/bitbake.conf</span></code> 文件，添加如下行：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span># bitbake根据找到的conf文件路径自动生成TOPDIR变量
 # 临时变量，为了方便配置，也可以不设置
-TMPDIR  = &quot;${TOPDIR}/tmp&quot;
+TMPDIR  = "${TOPDIR}/tmp"
 # 指定BitBake用于存储元数据缓存的目录，这样就不需要每次启动BitBake时都对其进行解析。
-CACHE = &quot;${TMPDIR}/cache&quot;
+CACHE = "${TMPDIR}/cache"
 # 指定用于创建配方戳文件的基本路径。实际戳文件的路径是通过对该字符串求值，然后附加附加信息来构建的。
-STAMP   = &quot;${TMPDIR}/${PN}/stamps&quot;
+STAMP   = "${TMPDIR}/${PN}/stamps"
 # 指向BitBake在构建特定配方时放置临时文件的目录，这些文件主要由任务日志和脚本组成。
-T = &quot;${TMPDIR}/${PN}/work&quot;
+T = "${TMPDIR}/${PN}/work"
 $ bitbake
-Nothing to do.  Use &#39;bitbake world&#39; to build everything, or run &#39;bitbake --help&#39; for usage information.
+Nothing to do.  Use 'bitbake world' to build everything, or run 'bitbake --help' for usage information.
 </pre></div>
 </div>
 <p>至此，运行bitbake命令成功。然而，你可以发现bitbake其实没有做任何事情，这时需要创建一个bb文件让bitbake去完成一些任务。</p>
@@ -243,14 +243,14 @@ $ cd conf
 </div>
 <p>一个层中必须存在 <code class="file docutils literal notranslate"><span class="pre">conf/layer.conf</span></code> 文件，定义层bb文件所在位置等。编写 <code class="file docutils literal notranslate"><span class="pre">conf/layer.conf</span></code> 文件，添加如下行：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># 添加BBPATH路径，LAYERDIR表示当前层的路径</span>
-<span class="n">BBPATH</span> <span class="o">.=</span> <span class="s2">&quot;:$</span><span class="si">{LAYERDIR}</span><span class="s2">&quot;</span>
-<span class="c1"># 添加路径，查找bb文件；&#39;*&#39;是任意匹配符</span>
-<span class="n">BBFILES</span> <span class="o">+=</span> <span class="s2">&quot;$</span><span class="si">{LAYERDIR}</span><span class="s2">/recipes-*/*.bb&quot;</span>
+<span class="n">BBPATH</span> <span class="o">.=</span> <span class="s2">":$</span><span class="si">{LAYERDIR}</span><span class="s2">"</span>
+<span class="c1"># 添加路径，查找bb文件；'*'是任意匹配符</span>
+<span class="n">BBFILES</span> <span class="o">+=</span> <span class="s2">"$</span><span class="si">{LAYERDIR}</span><span class="s2">/recipes-*/*.bb"</span>
 <span class="c1"># 当前配置层的名称，可自定义</span>
-<span class="n">BBFILE_COLLECTIONS</span> <span class="o">+=</span> <span class="s2">&quot;mylayer&quot;</span>
-<span class="n">BBFILE_PATTERN_mylayer</span> <span class="o">:=</span> <span class="s2">&quot;^$</span><span class="si">{LAYERDIR}</span><span class="s2">/&quot;</span>
+<span class="n">BBFILE_COLLECTIONS</span> <span class="o">+=</span> <span class="s2">"mylayer"</span>
+<span class="n">BBFILE_PATTERN_mylayer</span> <span class="o">:=</span> <span class="s2">"^$</span><span class="si">{LAYERDIR}</span><span class="s2">/"</span>
 <span class="c1"># 当前层的优先级</span>
-<span class="n">BBFILE_PRIORITY_mylayer</span> <span class="o">=</span> <span class="s2">&quot;5&quot;</span>
+<span class="n">BBFILE_PRIORITY_mylayer</span> <span class="o">=</span> <span class="s2">"5"</span>
 </pre></div>
 </div>
 <div class="admonition note">
@@ -271,21 +271,21 @@ $ cd conf
 <blockquote>
 <div><p>编写 <code class="file docutils literal notranslate"><span class="pre">recipes-hello/printhello.bb</span></code> 文件，添加如下内容：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># 包的描述信息</span>
-<span class="n">DESCRIPTION</span> <span class="o">=</span> <span class="s2">&quot;Prints Hello World&quot;</span>
+<span class="n">DESCRIPTION</span> <span class="o">=</span> <span class="s2">"Prints Hello World"</span>
 <span class="c1"># 定义包名，bitbake $PN</span>
-<span class="n">PN</span> <span class="o">=</span> <span class="s2">&quot;printhello&quot;</span>
+<span class="n">PN</span> <span class="o">=</span> <span class="s2">"printhello"</span>
 <span class="c1"># 包的版本号</span>
-<span class="n">PV</span> <span class="o">=</span> <span class="s2">&quot;1&quot;</span>
+<span class="n">PV</span> <span class="o">=</span> <span class="s2">"1"</span>
 
-<span class="c1"># 定义一个python任务，输出&quot;Hello, World!&quot;</span>
+<span class="c1"># 定义一个python任务，输出"Hello, World!"</span>
 <span class="c1"># 也可以定义shell任务，去除do_build前的python即可，使用shell语法进行打印输出，这里不作例子</span>
 <span class="n">python</span> <span class="n">do_build</span><span class="p">()</span> <span class="p">{</span>
     <span class="c1"># bb.plain是yocto实现的打印函数，根据打印信息要求还有debug、warn、error等</span>
-    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">&quot;********************&quot;</span><span class="p">);</span>
-    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">&quot;*                  *&quot;</span><span class="p">);</span>
-    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">&quot;*  Hello, World!   *&quot;</span><span class="p">);</span>
-    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">&quot;*                  *&quot;</span><span class="p">);</span>
-    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">&quot;********************&quot;</span><span class="p">);</span>
+    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">"********************"</span><span class="p">);</span>
+    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">"*                  *"</span><span class="p">);</span>
+    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">"*  Hello, World!   *"</span><span class="p">);</span>
+    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">"*                  *"</span><span class="p">);</span>
+    <span class="n">bb</span><span class="o">.</span><span class="n">plain</span><span class="p">(</span><span class="s2">"********************"</span><span class="p">);</span>
 <span class="p">}</span>
 <span class="c1"># 添加任务</span>
 <span class="n">addtask</span> <span class="n">do_build</span>
@@ -308,7 +308,7 @@ $ bitbake printhello
 ERROR: no recipe files to build, check your BBPATH and BBFILES?
 Loading cache: 100% |                                                                                                       | ETA:  --:--:--
 Loaded 0 entries from dependency cache.
-ERROR: Nothing PROVIDES &#39;printhello&#39;
+ERROR: Nothing PROVIDES 'printhello'
 
 Summary: There were 2 ERROR messages shown, returning a non-zero exit code.
 </pre></div>
@@ -321,9 +321,9 @@ Summary: There were 2 ERROR messages shown, returning a non-zero exit code.
 <blockquote>
 <div><p>编写 <code class="file docutils literal notranslate"><span class="pre">conf/bblayers.conf</span></code> 文件，添加内容如下：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span># 列出构建时用到的层
-BBLAYERS ?= &quot; \
+BBLAYERS ?= " \
     /path/to/meta-mylayer \
-&quot;
+"
 </pre></div>
 </div>
 </div></blockquote>
@@ -344,7 +344,7 @@ NOTE: Executing Tasks
 *  Hello, World!   *
 *                  *
 ********************
-NOTE: Tasks Summary: Attempted 1 tasks of which 0 didn&#39;t need to be rerun and all succeeded.
+NOTE: Tasks Summary: Attempted 1 tasks of which 0 didn't need to be rerun and all succeeded.
 </pre></div>
 </div>
 <p>构建成功。如果再次运行 bitbake printhello 将不会打印相同的输出，原因是，当printhello.bb配方的do_build任务第一次成功执行时，BitBake会为该任务写入一个stamp文件。因此下次尝试使用相同的bitbake命令运行任务时，bitbake会注意到戳，因此确定不需要重新运行任务。如果删除tmp目录然后重新运行构建，将再次打印”Hello, World!”消息。</p>

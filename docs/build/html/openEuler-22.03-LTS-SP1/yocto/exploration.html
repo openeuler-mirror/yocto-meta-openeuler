@@ -318,7 +318,7 @@
 
     ### Shell environment set up for builds. ###
 
-    你现在可以执行&#39;bitbake &lt;target&gt;&#39;
+    你现在可以执行'bitbake &lt;target&gt;'
 
     Common targets are:
         core-image-minimal
@@ -369,10 +369,10 @@ do_patch任务在获取源后使用该变量来应用补丁。OpenEmbedded构建
 <p>我们可以把所有源文件都提前下载好，构建时并不做下载动作，do_fetch实际类似校验动作，仅确认文件是否存在。此方案利用yocto提供的
 ./meta/classes/own-mirrors.bbclass；设置SOURCE_MIRROR_URL配置本地下载好的路径，或者直接重新设置PREMIRRORS变量。</p>
 <p>在 local.conf 文件中设置SOURCE_MIRROR_URL示例：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>SOURCE_MIRROR_URL ?= &quot;file:///home/you/your-download-dir/&quot;
-INHERIT += &quot;own-mirrors&quot;
-BB_GENERATE_MIRROR_TARBALLS = &quot;1&quot;
-# BB_NO_NETWORK = &quot;1&quot;   #不注释则表示关闭网络，不支持网络下载
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>SOURCE_MIRROR_URL ?= "file:///home/you/your-download-dir/"
+INHERIT += "own-mirrors"
+BB_GENERATE_MIRROR_TARBALLS = "1"
+# BB_NO_NETWORK = "1"   #不注释则表示关闭网络，不支持网络下载
 </pre></div>
 </div>
 <p>SRC_URI中URL 前缀决定了 Bitbake 使用哪个 fetcher 子模块。每个子模块可以支持不同的 URL 参数。以下介绍3种常用的URL：</p>
@@ -422,12 +422,12 @@ BB_GENERATE_MIRROR_TARBALLS = &quot;1&quot;
 </ul>
 </dd>
 </dl>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">src_URI</span> <span class="o">=</span> <span class="s2">&quot;git://example.com/foo.git;name=first </span><span class="se">\</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">src_URI</span> <span class="o">=</span> <span class="s2">"git://example.com/foo.git;name=first </span><span class="se">\</span>
 <span class="s2">         git://example.com/bar.git;name=second </span><span class="se">\</span>
-<span class="s2">         http://example.com/file.tar.gz;name=third&quot;</span>
-<span class="n">SRCREV_first</span> <span class="o">=</span> <span class="s2">&quot;f1d2d2f924e986ac86fdf7b36c94bcdf32beec15&quot;</span>
-<span class="n">SRCREV_second</span> <span class="o">=</span> <span class="s2">&quot;e242ed3bffccdf271b7fbaf34ed72d089537b42f&quot;</span>
-<span class="n">SRC_URI</span><span class="p">[</span><span class="n">third</span><span class="o">.</span><span class="n">sha256sum</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;13550350a8681c84c861aac2e5b440161c2b33a3e4f302ac680ca5b686de48de&quot;</span>
+<span class="s2">         http://example.com/file.tar.gz;name=third"</span>
+<span class="n">SRCREV_first</span> <span class="o">=</span> <span class="s2">"f1d2d2f924e986ac86fdf7b36c94bcdf32beec15"</span>
+<span class="n">SRCREV_second</span> <span class="o">=</span> <span class="s2">"e242ed3bffccdf271b7fbaf34ed72d089537b42f"</span>
+<span class="n">SRC_URI</span><span class="p">[</span><span class="n">third</span><span class="o">.</span><span class="n">sha256sum</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"13550350a8681c84c861aac2e5b440161c2b33a3e4f302ac680ca5b686de48de"</span>
 </pre></div>
 </div>
 <dl class="simple">
@@ -460,12 +460,12 @@ Bitbake在源码目录${S}下按补丁顺序依次打上补丁。</p>
 <p>SRC_URI中提到的任何名称以 .patch或 .diff结尾的文件或这些后缀的压缩版本（例如 diff.gz被视为补丁），另外增加了“;apply=yes”的任何文件也会当做补丁。</p>
 <p>与 SRC_URI中使用file://引用的所有本地文件一样，你应该将补丁文件放在配方旁边的目录中，该目录的名称与配方的基本名称（BP和BPN）或“文件”相同。</p>
 <img alt="../_images/tasks_do_patch.png" src="../_images/tasks_do_patch.png" />
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">例如</span> <span class="n">SRC_URI</span> <span class="o">=</span> <span class="s2">&quot; </span><span class="se">\</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">例如</span> <span class="n">SRC_URI</span> <span class="o">=</span> <span class="s2">" </span><span class="se">\</span>
 <span class="s2">         file://path_to_repo/some_package </span><span class="se">\</span>
 <span class="s2">         file://file;apply=yes;striplevel=0;name=patch001;patchdir=.. </span><span class="se">\</span>
 <span class="s2">         file://path_to_patch_files/a.patch </span><span class="se">\</span>
 <span class="s2">         file://path_to_patch_files/b.patch; apply=no </span><span class="se">\</span>
-<span class="s2">    &quot;</span>
+<span class="s2">    "</span>
 </pre></div>
 </div>
 <p>以上配置中，非.patch和.diff的文件增加了apply=yes则也会作为补丁打上；本身是补丁，如果设置了apply=no也不会打上此补丁。
@@ -581,20 +581,20 @@ CLEANBROKEN 未设置为“1”，则此任务的默认行为是运行oe_runmake
 <dt><strong>SYSROOT_DIRS</strong> :</dt><dd><p>由 do_populate_sysroot 任务暂存到 sysroot 中的目录。默认情况下，会暂存以下目录：</p>
 </dd>
 </dl>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SYSROOT_DIRS</span> <span class="o">=</span> <span class="s2">&quot; </span><span class="se">\</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SYSROOT_DIRS</span> <span class="o">=</span> <span class="s2">" </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{includedir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{libdir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{base_libdir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{nonarch_base_libdir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{datadir}</span><span class="s2"> </span><span class="se">\</span>
-<span class="s2">&quot;</span>
+<span class="s2">"</span>
 </pre></div>
 </div>
 <dl class="simple">
 <dt><strong>SYSROOT_DIRS_BLACKLIST</strong> ：</dt><dd><p>不通过 do_populate_sysroot 任务暂存到 sysroot 中的目录。可以使用此变量从暂存中排除 SYSROOT_DIRS 中列出的目录的某些子目录。默认情况下，以下目录不会暂存：</p>
 </dd>
 </dl>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SYSROOT_DIRS_BLACKLIST</span> <span class="o">=</span> <span class="s2">&quot; </span><span class="se">\</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SYSROOT_DIRS_BLACKLIST</span> <span class="o">=</span> <span class="s2">" </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{mandir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{docdir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{infodir}</span><span class="s2"> </span><span class="se">\</span>
@@ -602,14 +602,14 @@ CLEANBROKEN 未设置为“1”，则此任务的默认行为是运行oe_runmake
 <span class="s2">    $</span><span class="si">{datadir}</span><span class="s2">/applications </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{datadir}</span><span class="s2">/fonts </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{datadir}</span><span class="s2">/pixmaps </span><span class="se">\</span>
-<span class="s2">&quot;</span>
+<span class="s2">"</span>
 </pre></div>
 </div>
 <dl class="simple">
 <dt><strong>SYSROOT_DIRS_NATIVE</strong> ：</dt><dd><p>除了在 SYSROOT_DIRS 中指定的目录之外，由 do_populate_sysroot 任务为 -native 配方暂存到 sysroot 中的额外目录。默认情况下，会暂存以下额外目录：</p>
 </dd>
 </dl>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SYSROOT_DIRS_NATIVE</span> <span class="o">=</span> <span class="s2">&quot; </span><span class="se">\</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">SYSROOT_DIRS_NATIVE</span> <span class="o">=</span> <span class="s2">" </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{bindir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{sbindir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{base_bindir}</span><span class="s2"> </span><span class="se">\</span>
@@ -617,7 +617,7 @@ CLEANBROKEN 未设置为“1”，则此任务的默认行为是运行oe_runmake
 <span class="s2">    $</span><span class="si">{libexecdir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{sysconfdir}</span><span class="s2"> </span><span class="se">\</span>
 <span class="s2">    $</span><span class="si">{localstatedir}</span><span class="s2"> </span><span class="se">\</span>
-<span class="s2">&quot;</span>
+<span class="s2">"</span>
 </pre></div>
 </div>
 <p>由 -native recipes 构建的程序直接从 sysroot (STAGING_DIR_NATIVE) 运行，这就是需要暂存包含程序可执行文件和支持文件的其他目录的原因。</p>
@@ -625,7 +625,7 @@ CLEANBROKEN 未设置为“1”，则此任务的默认行为是运行oe_runmake
 <dt><strong>SYSROOT_PREPROCESS_FUNCS</strong> ：</dt><dd><p>在文件暂存到 sysroot 后要执行的函数列表。这些函数通常用于对暂存文件进行附加处理，或暂存其他文件。样例如下：</p>
 </dd>
 </dl>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>SYSROOT_PREPROCESS_FUNCS += &quot;my_populate_sysroot&quot;
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>SYSROOT_PREPROCESS_FUNCS += "my_populate_sysroot"
 my_populate_sysroot() {
     sysroot_stage_dir ${D}/lib ${SYSROOT_DESTDIR}/lib
 }
@@ -760,8 +760,8 @@ pkg_postinst脚本在目标上安装软件包后立即运行，或者在image中
 只有Bitbake风格的Python函数可以是任务。这些函数是用Python编写的，并由Bitbake或其他Python函数使用bb.build.exec_func()执行。
 一个示例 Bitbake 函数是：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="n">some_python_function</span> <span class="p">()</span> <span class="p">{</span>
-    <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s2">&quot;TEXT&quot;</span><span class="p">,</span> <span class="s2">&quot;Hello World&quot;</span><span class="p">)</span>
-    <span class="n">打印</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s2">&quot;TEXT&quot;</span><span class="p">)</span>
+    <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s2">"TEXT"</span><span class="p">,</span> <span class="s2">"Hello World"</span><span class="p">)</span>
+    <span class="n">打印</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s2">"TEXT"</span><span class="p">)</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -770,7 +770,7 @@ pkg_postinst脚本在目标上安装软件包后立即运行，或者在image中
 确实希望在Python函数中扩展变量，请使用d.getVar(“X”)。或者，对于更复杂的表达式，使用d.expand()。</p>
 <p>定义一个do_xxx函数作为任务，例如添加do_test任务到do_install之后，do_package和do_populate_sysroot之前执行。</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_test</span><span class="p">(){</span>
-    <span class="n">echo</span>  <span class="s2">&quot;testing&quot;</span>
+    <span class="n">echo</span>  <span class="s2">"testing"</span>
 <span class="p">}</span>
 <span class="n">addtask</span> <span class="n">do_test</span> <span class="n">after</span> <span class="n">do_install</span> <span class="n">before</span> <span class="n">do_package</span> <span class="n">do_populate_sysroot</span>
 </pre></div>
@@ -801,29 +801,29 @@ pkg_postinst脚本在目标上安装软件包后立即运行，或者在image中
 </pre></div>
 </div>
 <p>不执行打包任务，但是任务还在:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_package</span><span class="p">[</span><span class="n">noexec</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;1&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_package</span><span class="p">[</span><span class="n">noexec</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"1"</span>
 </pre></div>
 </div>
 <p>在do_unpack后追加一个任务（独立任务，还是追加到原任务）:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_unpack</span><span class="p">[</span><span class="n">postfuncs</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">&quot;do_qa_unpack&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_unpack</span><span class="p">[</span><span class="n">postfuncs</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">"do_qa_unpack"</span>
 </pre></div>
 </div>
 <p>在do_install之前增加一个任务/函数:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_install</span><span class="p">[</span><span class="n">prefuncs</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">&quot;autotools_aclocals&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_install</span><span class="p">[</span><span class="n">prefuncs</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">"autotools_aclocals"</span>
 </pre></div>
 </div>
 <p>等号左侧的任务依赖等号右侧指定模块的指定任务:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_image_cpio</span><span class="p">[</span><span class="n">depends</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">&quot;cpio-native:do_populate_sysroot&quot;</span>
-<span class="n">do_install</span><span class="p">[</span><span class="n">depends</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">&quot;virtual/kernel:do_install&quot;</span>
-<span class="n">do_configure</span><span class="p">[</span><span class="n">depends</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">&quot;virtual/kernel:do_shared_workdir&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_image_cpio</span><span class="p">[</span><span class="n">depends</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">"cpio-native:do_populate_sysroot"</span>
+<span class="n">do_install</span><span class="p">[</span><span class="n">depends</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">"virtual/kernel:do_install"</span>
+<span class="n">do_configure</span><span class="p">[</span><span class="n">depends</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">"virtual/kernel:do_shared_workdir"</span>
 </pre></div>
 </div>
 <p>当前模块等号左侧的任务依赖等号右侧的任务：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_prepare_recipe_sysroot</span><span class="p">[</span><span class="n">deptask</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;do_populate_sysroot&quot;</span>
-<span class="n">do_build</span><span class="p">[</span><span class="n">recrdeptask</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">&quot;do_deploy&quot;</span>
-<span class="n">do_package_qa</span><span class="p">[</span><span class="n">rdeptask</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;do_packagedata&quot;</span>
-<span class="n">do_sdk_depends</span><span class="p">[</span><span class="n">rdepends</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;${@get_sdk_ext_rdepends(d)}&quot;</span>
-<span class="n">do_populate_sdk</span><span class="p">[</span><span class="n">rdepends</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;${@&#39; &#39;.join([x + &#39;:do_package_write_$</span><span class="si">{IMAGE_PKGTYPE}</span><span class="s2"> &#39; + x + &#39;:do_packagedata&#39; for x in d.getVar(&#39;SDK_RDEPENDS&#39;).split()])}&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">do_prepare_recipe_sysroot</span><span class="p">[</span><span class="n">deptask</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"do_populate_sysroot"</span>
+<span class="n">do_build</span><span class="p">[</span><span class="n">recrdeptask</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">"do_deploy"</span>
+<span class="n">do_package_qa</span><span class="p">[</span><span class="n">rdeptask</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"do_packagedata"</span>
+<span class="n">do_sdk_depends</span><span class="p">[</span><span class="n">rdepends</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"${@get_sdk_ext_rdepends(d)}"</span>
+<span class="n">do_populate_sdk</span><span class="p">[</span><span class="n">rdepends</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"${@' '.join([x + ':do_package_write_$</span><span class="si">{IMAGE_PKGTYPE}</span><span class="s2"> ' + x + ':do_packagedata' for x in d.getVar('SDK_RDEPENDS').split()])}"</span>
 </pre></div>
 </div>
 <p>配置好之后可以使用bitbake -e recipename查看最终的函数内容</p>
@@ -894,40 +894,40 @@ NOTE注意信息，显示关于make命令以及所有调用make所产生的错�
 值有条件地设置一个变量：</p></li>
 </ul>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="p">()</span> <span class="p">{</span>
-    <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s1">&#39;SOMEVAR&#39;</span><span class="p">)</span> <span class="o">==</span> <span class="s1">&#39;value&#39;</span><span class="p">:</span>
-        <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s1">&#39;ANOTHERVAR&#39;</span><span class="p">,</span> <span class="s1">&#39;value2&#39;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">getVar</span><span class="p">(</span><span class="s1">'SOMEVAR'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'value'</span><span class="p">:</span>
+        <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s1">'ANOTHERVAR'</span><span class="p">,</span> <span class="s1">'value2'</span><span class="p">)</span>
 <span class="p">}</span>
 </pre></div>
 </div>
 <p>将函数标记为匿名函数的等效方法是将其命名为“__anonymous”，而不是没有名称。</p>
 <p>匿名Python函数总是在解析结束时运行，无论它们是在哪里定义的。如果一个配方包含许多匿名函数，它们的运行顺序与它们在配方中定义的顺序相同。例如，考虑以下代码段：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">python</span> <span class="p">()</span> <span class="p">{</span>
-    <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s1">&#39;FOO&#39;</span><span class="p">,</span> <span class="s1">&#39;foo 2&#39;</span><span class="p">)</span>
+    <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s1">'FOO'</span><span class="p">,</span> <span class="s1">'foo 2'</span><span class="p">)</span>
 <span class="p">}</span>
 
-<span class="n">FOO</span> <span class="o">=</span> <span class="s2">&quot;foo 1&quot;</span>
+<span class="n">FOO</span> <span class="o">=</span> <span class="s2">"foo 1"</span>
 
 <span class="n">python</span> <span class="p">()</span> <span class="p">{</span>
-    <span class="n">d</span><span class="o">.</span><span class="n">appendVar</span><span class="p">(</span><span class="s1">&#39;BAR&#39;</span><span class="p">,</span> <span class="s1">&#39; bar 2&#39;</span><span class="p">)</span>
+    <span class="n">d</span><span class="o">.</span><span class="n">appendVar</span><span class="p">(</span><span class="s1">'BAR'</span><span class="p">,</span> <span class="s1">' bar 2'</span><span class="p">)</span>
 <span class="p">}</span>
 
-<span class="n">BAR</span> <span class="o">=</span> <span class="s2">&quot;bar 1&quot;</span>
+<span class="n">BAR</span> <span class="o">=</span> <span class="s2">"bar 1"</span>
 </pre></div>
 </div>
 <p>前面的示例在概念上等同于以下代码段：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FOO</span> <span class="o">=</span> <span class="s2">&quot;foo 1&quot;</span>
-<span class="n">BAR</span> <span class="o">=</span> <span class="s2">&quot;bar 1&quot;</span>
-<span class="n">FOO</span> <span class="o">=</span> <span class="s2">&quot;foo 2&quot;</span>
-<span class="n">BAR</span> <span class="o">+=</span> <span class="s2">&quot;bar 2&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FOO</span> <span class="o">=</span> <span class="s2">"foo 1"</span>
+<span class="n">BAR</span> <span class="o">=</span> <span class="s2">"bar 1"</span>
+<span class="n">FOO</span> <span class="o">=</span> <span class="s2">"foo 2"</span>
+<span class="n">BAR</span> <span class="o">+=</span> <span class="s2">"bar 2"</span>
 </pre></div>
 </div>
 <p>FOO以值“foo 2”结束，BAR 以值“bar 1 bar 2”结束。就像在第二个片段中一样，为匿名函数中的变量设置的值对任务可用，这些任务总是在解析后运行。
 在匿名函数运行之前应用覆盖和覆盖样式的运算符，例如“_append”。在以下示例中，FOO 以“来自匿名的 foo”的值结束：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FOO</span> <span class="o">=</span> <span class="s2">&quot;foo&quot;</span>
-<span class="n">FOO_append</span> <span class="o">=</span> <span class="s2">&quot; from outside&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FOO</span> <span class="o">=</span> <span class="s2">"foo"</span>
+<span class="n">FOO_append</span> <span class="o">=</span> <span class="s2">" from outside"</span>
 
 <span class="n">python</span> <span class="p">()</span> <span class="p">{</span>
-    <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s2">&quot;FOO&quot;</span><span class="p">,</span> <span class="s2">&quot;foo from anonymous&quot;</span><span class="p">)</span>
+    <span class="n">d</span><span class="o">.</span><span class="n">setVar</span><span class="p">(</span><span class="s2">"FOO"</span><span class="p">,</span> <span class="s2">"foo from anonymous"</span><span class="p">)</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -967,21 +967,21 @@ NOTE注意信息，显示关于make命令以及所有调用make所产生的错�
 </dd>
 </dl>
 <p>你可以使用内联 Python 变量扩展来设置变量。这是一个例子：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">DATE</span> <span class="o">=</span> <span class="s2">&quot;${@time.strftime(&#39;%Y%m</span><span class="si">%d</span><span class="s2">&#39;,time.gmtime())}&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">DATE</span> <span class="o">=</span> <span class="s2">"${@time.strftime('%Y%m</span><span class="si">%d</span><span class="s2">',time.gmtime())}"</span>
 </pre></div>
 </div>
 <p>此示例导致将 DATE 变量设置为当前日期。</p>
 <p>此功能最常见的用途可能是从Bitbake的内部数据字典d中提取变量的值。以下几行分别选择包名称及其版本号的值：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">PN</span> <span class="o">=</span> <span class="s2">&quot;${@bb.parse.BBHandler.vars_from_file(d.getVar(&#39;FILE&#39;, False),d)[0] 或 &#39;defaultpkgname&#39;}&quot;</span>
-<span class="n">PV</span> <span class="o">=</span> <span class="s2">&quot;${@bb.parse.BBHandler.vars_from_file(d.getVar(&#39;FILE&#39;, False),d)[1] 或 &#39;1.0&#39;}&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">PN</span> <span class="o">=</span> <span class="s2">"${@bb.parse.BBHandler.vars_from_file(d.getVar('FILE', False),d)[0] 或 'defaultpkgname'}"</span>
+<span class="n">PV</span> <span class="o">=</span> <span class="s2">"${@bb.parse.BBHandler.vars_from_file(d.getVar('FILE', False),d)[1] 或 '1.0'}"</span>
 </pre></div>
 </div>
 <p>就 “=” 和 “:=” 运算符而言，内联Python表达式的工作方式与变量扩展类似。给定以下分配，每次扩展FOO时都会调用foo()：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FOO</span> <span class="o">=</span> <span class="s2">&quot;${@foo()}&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FOO</span> <span class="o">=</span> <span class="s2">"${@foo()}"</span>
 </pre></div>
 </div>
 <p>将此与以下立即分配进行对比，其中 foo() 仅调用一次，而分配被解析：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FOO</span> <span class="o">:=</span> <span class="s2">&quot;${@foo()}&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">FOO</span> <span class="o">:=</span> <span class="s2">"${@foo()}"</span>
 </pre></div>
 </div>
 </section>
@@ -1073,15 +1073,15 @@ layer.conf中要配置成不一样的值。最简单的方法是将现有的层�
 <li><p>BBFILES_DYNAMIC：动态层目录承载扩展和特定于层的修改。如果冒号前配置的层集合可用，则包含指定的.bbappend 和 .bb 文件，不可用则指定的bb不包含，默认不生效。允许仅在存在其他一些层时激活层内容 - 即允许扩展其他层提供的内容而不创建硬依赖关系。其配置格式是&lt;collection name&gt;:&lt;filename pattern&gt;</p></li>
 </ul>
 </div></blockquote>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">BBFILES</span> <span class="o">+=</span> <span class="s2">&quot;${@&#39; &#39;.join(&#39;$</span><span class="si">{LAYERDIR}</span><span class="s2">/dynamic-layers/</span><span class="si">%s</span><span class="s2">/recipes*/*/*.bbappend&#39; </span><span class="si">% la</span><span class="s2">yer </span><span class="se">\</span>
-<span class="s2">             for layer in BBFILE_COLLECTIONS.split())}&quot;</span>
-<span class="n">BBFILES</span> <span class="o">+=</span> <span class="s2">&quot;${@&#39; &#39;.join(&#39;$</span><span class="si">{LAYERDIR}</span><span class="s2">/dynamic-layers/</span><span class="si">%s</span><span class="s2">/recipes*/*/*.bb&#39; </span><span class="si">% la</span><span class="s2">yer </span><span class="se">\</span>
-<span class="s2">             for layer in BBFILE_COLLECTIONS.split())}&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">BBFILES</span> <span class="o">+=</span> <span class="s2">"${@' '.join('$</span><span class="si">{LAYERDIR}</span><span class="s2">/dynamic-layers/</span><span class="si">%s</span><span class="s2">/recipes*/*/*.bbappend' </span><span class="si">% la</span><span class="s2">yer </span><span class="se">\</span>
+<span class="s2">             for layer in BBFILE_COLLECTIONS.split())}"</span>
+<span class="n">BBFILES</span> <span class="o">+=</span> <span class="s2">"${@' '.join('$</span><span class="si">{LAYERDIR}</span><span class="s2">/dynamic-layers/</span><span class="si">%s</span><span class="s2">/recipes*/*/*.bb' </span><span class="si">% la</span><span class="s2">yer </span><span class="se">\</span>
+<span class="s2">             for layer in BBFILE_COLLECTIONS.split())}"</span>
 </pre></div>
 </div>
 <p>当存在已识别的图层时激活内容。你可以通过层定义的集合来识别层。
 例如在meta-A层的layer.conf中配置一下内容：</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">BBFILES_DYNAMIC</span> <span class="o">+=</span> <span class="s2">&quot; </span><span class="se">\</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">BBFILES_DYNAMIC</span> <span class="o">+=</span> <span class="s2">" </span><span class="se">\</span>
 <span class="s2">  openembedded-layer:$</span><span class="si">{LAYERDIR}</span><span class="s2">/dynamic-layers/openembedded-layer/*/*/*.bb </span><span class="se">\</span>
 <span class="s2">  openembedded-layer:$</span><span class="si">{LAYERDIR}</span><span class="s2">/dynamic-layers/openembedded-layer/*/*/*.bbappend </span><span class="se">\</span>
 <span class="s2">  networking-layer:$</span><span class="si">{LAYERDIR}</span><span class="s2">/dynamic-layers/networking-layer/*/*/*.bb </span><span class="se">\</span>

@@ -562,10 +562,10 @@
     </pre><p><strong>关键代码段</strong>：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Decode inference result (lines 241-256)</span>
 <span class="n">batch</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">from_variant</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">action_chunk</span><span class="p">)</span>
-<span class="n">action_chunk</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="s1">&#39;action&#39;</span><span class="p">]</span>
+<span class="n">action_chunk</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="s1">'action'</span><span class="p">]</span>
 
 <span class="c1"># Handle both Tensor and NumPy (lines 246-256)</span>
-<span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">action_chunk</span><span class="p">,</span> <span class="s1">&#39;detach&#39;</span><span class="p">):</span>
+<span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">action_chunk</span><span class="p">,</span> <span class="s1">'detach'</span><span class="p">):</span>
     <span class="n">action_chunk_tensor</span> <span class="o">=</span> <span class="n">action_chunk</span>
     <span class="n">action_chunk_np</span> <span class="o">=</span> <span class="n">action_chunk</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span>
 <span class="k">else</span><span class="p">:</span>
@@ -659,7 +659,7 @@
 <h3>重置服务<a class="headerlink" href="#id22" title="Permalink to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">~/reset</span></code> 服务将调度器重置为初始状态：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">_reset_cb</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">response</span><span class="p">):</span>
-    <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Resetting dispatcher state&quot;</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Resetting dispatcher state"</span><span class="p">)</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span><span class="o">.</span><span class="n">reset</span><span class="p">()</span>
@@ -678,14 +678,14 @@
 <p><code class="docutils literal notranslate"><span class="pre">~/toggle_smoothing</span></code> 服务支持运行时在平滑模式和直接模式之间切换：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">_toggle_smoothing_cb</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">,</span> <span class="n">response</span><span class="p">):</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">&quot;Cannot toggle smoothing: smoother not initialized&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="s2">"Cannot toggle smoothing: smoother not initialized"</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">response</span>
 
     <span class="bp">self</span><span class="o">.</span><span class="n">_smoothing_enabled</span> <span class="o">=</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_smoothing_enabled</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">enabled</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_smoothing_enabled</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_smoother</span><span class="o">.</span><span class="n">_smoother</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">enabled</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_smoothing_enabled</span>
 
-    <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Temporal smoothing </span><span class="si">{</span><span class="s1">&#39;ENABLED&#39;</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">_smoothing_enabled</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">&#39;DISABLED&#39;</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Temporal smoothing </span><span class="si">{</span><span class="s1">'ENABLED'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="bp">self</span><span class="o">.</span><span class="n">_smoothing_enabled</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'DISABLED'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">response</span>
 </pre></div>
 </div>
@@ -828,7 +828,7 @@
 <span class="bp">self</span><span class="o">.</span><span class="n">_action_specs</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">iter_specs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_contract</span><span class="p">)</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">is_action</span><span class="p">]</span>
 
 <span class="c1"># Pass to executor (line 120)</span>
-<span class="bp">self</span><span class="o">.</span><span class="n">_executor</span> <span class="o">=</span> <span class="n">TopicExecutor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="p">{</span><span class="s1">&#39;action_specs&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_action_specs</span><span class="p">})</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">_executor</span> <span class="o">=</span> <span class="n">TopicExecutor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="p">{</span><span class="s1">'action_specs'</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_action_specs</span><span class="p">})</span>
 </pre></div>
 </div>
 <p>这确保当执行器接收到多维动作数组时，它知道如何将其拆分为手臂关节和夹爪指令。</p>
@@ -840,14 +840,14 @@
 <p>从 <code class="docutils literal notranslate"><span class="pre">robot.launch.py</span></code> 中，调度器使用正确的参数启动：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Parameter binding from control mode config</span>
 <span class="n">parameters</span> <span class="o">=</span> <span class="p">[{</span>
-    <span class="s1">&#39;queue_size&#39;</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
-    <span class="s1">&#39;watermark_threshold&#39;</span><span class="p">:</span> <span class="mi">20</span><span class="p">,</span>
-    <span class="s1">&#39;control_frequency&#39;</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span>
-    <span class="s1">&#39;robot_config_path&#39;</span><span class="p">:</span> <span class="n">robot_config_path</span><span class="p">,</span>
-    <span class="s1">&#39;inference_action_server&#39;</span><span class="p">:</span> <span class="sa">f</span><span class="s1">&#39;/lerobot_policy_node/DispatchInfer&#39;</span><span class="p">,</span>
-    <span class="s1">&#39;temporal_smoothing_enabled&#39;</span><span class="p">:</span> <span class="n">executor_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;temporal_smoothing&#39;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;enabled&#39;</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
-    <span class="s1">&#39;temporal_ensemble_coeff&#39;</span><span class="p">:</span> <span class="n">executor_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;temporal_smoothing&#39;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;coeff&#39;</span><span class="p">,</span> <span class="mf">0.01</span><span class="p">),</span>
-    <span class="s1">&#39;chunk_size&#39;</span><span class="p">:</span> <span class="n">model_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;chunk_size&#39;</span><span class="p">,</span> <span class="mi">100</span><span class="p">),</span>
+    <span class="s1">'queue_size'</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
+    <span class="s1">'watermark_threshold'</span><span class="p">:</span> <span class="mi">20</span><span class="p">,</span>
+    <span class="s1">'control_frequency'</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">,</span>
+    <span class="s1">'robot_config_path'</span><span class="p">:</span> <span class="n">robot_config_path</span><span class="p">,</span>
+    <span class="s1">'inference_action_server'</span><span class="p">:</span> <span class="sa">f</span><span class="s1">'/lerobot_policy_node/DispatchInfer'</span><span class="p">,</span>
+    <span class="s1">'temporal_smoothing_enabled'</span><span class="p">:</span> <span class="n">executor_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'temporal_smoothing'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'enabled'</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+    <span class="s1">'temporal_ensemble_coeff'</span><span class="p">:</span> <span class="n">executor_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'temporal_smoothing'</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'coeff'</span><span class="p">,</span> <span class="mf">0.01</span><span class="p">),</span>
+    <span class="s1">'chunk_size'</span><span class="p">:</span> <span class="n">model_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'chunk_size'</span><span class="p">,</span> <span class="mi">100</span><span class="p">),</span>
 <span class="p">}]</span>
 </pre></div>
 </div>
@@ -872,7 +872,7 @@
         <span class="n">node</span><span class="o">.</span><span class="n">destroy_node</span><span class="p">()</span>
         <span class="n">rclpy</span><span class="o">.</span><span class="n">shutdown</span><span class="p">()</span>
 
-<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">&#39;__main__&#39;</span><span class="p">:</span>
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s1">'__main__'</span><span class="p">:</span>
     <span class="n">main</span><span class="p">()</span>
 </pre></div>
 </div>

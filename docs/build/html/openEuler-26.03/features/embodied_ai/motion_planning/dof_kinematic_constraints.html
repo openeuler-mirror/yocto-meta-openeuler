@@ -243,9 +243,9 @@
 <p><strong>算法</strong>：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>1. 将四元数转换为旋转矩阵 R
 2. 提取并归一化 Z 轴：z = R[:, 2]
-3. 将原始 X 轴投影到垂直于 Z 的平面：x&#39; = x - (x·z)z
-4. 重新正交化：y&#39; = z × x&#39;
-5. 重建旋转矩阵 R&#39; = [x&#39;, y&#39;, z]
+3. 将原始 X 轴投影到垂直于 Z 的平面：x' = x - (x·z)z
+4. 重新正交化：y' = z × x'
+5. 重建旋转矩阵 R' = [x', y', z]
 6. 转换回四元数
 </pre></div>
 </div>
@@ -380,8 +380,8 @@
 <h3>姿态约束消息<a class="headerlink" href="#id8" title="Permalink to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">create_orientation_constraint()</span></code> 方法构建 <code class="docutils literal notranslate"><span class="pre">OrientationConstraint</span></code> 消息：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">constraint</span> <span class="o">=</span> <span class="n">OrientationConstraint</span><span class="p">()</span>
-<span class="n">constraint</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">frame_id</span> <span class="o">=</span> <span class="n">frame_id</span>           <span class="c1"># &quot;base&quot;</span>
-<span class="n">constraint</span><span class="o">.</span><span class="n">link_name</span> <span class="o">=</span> <span class="n">link_name</span>                <span class="c1"># &quot;gripper&quot;</span>
+<span class="n">constraint</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">frame_id</span> <span class="o">=</span> <span class="n">frame_id</span>           <span class="c1"># "base"</span>
+<span class="n">constraint</span><span class="o">.</span><span class="n">link_name</span> <span class="o">=</span> <span class="n">link_name</span>                <span class="c1"># "gripper"</span>
 <span class="n">constraint</span><span class="o">.</span><span class="n">orientation</span> <span class="o">=</span> <span class="n">target_quat</span>            <span class="c1"># (x, y, z, w)</span>
 <span class="n">constraint</span><span class="o">.</span><span class="n">absolute_x_axis_tolerance</span> <span class="o">=</span> <span class="n">tol_x</span>
 <span class="n">constraint</span><span class="o">.</span><span class="n">absolute_y_axis_tolerance</span> <span class="o">=</span> <span class="n">tol_y</span>
@@ -455,23 +455,23 @@
 <h3>代码结构<a class="headerlink" href="#id11" title="Permalink to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">cmd_pose_callback</span></code> 中的回退逻辑：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">strategies</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">(</span><span class="s2">&quot;Gripper Z-axis constraint&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">constrain_to_z_axis_only</span><span class="p">(</span><span class="n">orig_quat</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">&quot;Shoulder XZ plane projection&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">project_orientation_to_shoulder_xz_plane</span><span class="p">(</span><span class="n">orig_quat</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"Gripper Z-axis constraint"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">constrain_to_z_axis_only</span><span class="p">(</span><span class="n">orig_quat</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"Shoulder XZ plane projection"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">project_orientation_to_shoulder_xz_plane</span><span class="p">(</span><span class="n">orig_quat</span><span class="p">)),</span>
 <span class="p">]</span>
 
 <span class="c1"># Fallback: current orientation (lookup via TF)</span>
 <span class="n">current_quat</span> <span class="o">=</span> <span class="n">tf_buffer</span><span class="o">.</span><span class="n">lookup_transform</span><span class="p">(</span><span class="n">base_link</span><span class="p">,</span> <span class="n">ee_link</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
-<span class="n">strategies</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">&quot;Current orientation (position only)&quot;</span><span class="p">,</span> <span class="n">current_quat</span><span class="p">))</span>
+<span class="n">strategies</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"Current orientation (position only)"</span><span class="p">,</span> <span class="n">current_quat</span><span class="p">))</span>
 
 <span class="c1"># Final fallback: identity quaternion</span>
-<span class="n">strategies</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">&quot;Default orientation (no rotation)&quot;</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)))</span>
+<span class="n">strategies</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"Default orientation (no rotation)"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)))</span>
 
 <span class="n">tolerance_strategies</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">(</span><span class="s2">&quot;Strict tolerance&quot;</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">&quot;Medium tolerance&quot;</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">&quot;Relaxed tolerance&quot;</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">&quot;Z-axis only&quot;</span><span class="p">,</span> <span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)),</span>
-    <span class="p">(</span><span class="s2">&quot;No constraints&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"Strict tolerance"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"Medium tolerance"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"Relaxed tolerance"</span><span class="p">,</span> <span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.15</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"Z-axis only"</span><span class="p">,</span> <span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)),</span>
+    <span class="p">(</span><span class="s2">"No constraints"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
 <span class="p">]</span>
 
 <span class="k">for</span> <span class="n">strategy_name</span><span class="p">,</span> <span class="n">quat</span> <span class="ow">in</span> <span class="n">strategies</span><span class="p">:</span>
@@ -573,18 +573,18 @@
 <section id="id15">
 <h3>启动构建器集成<a class="headerlink" href="#id15" title="Permalink to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">robot_config</span></code> 包中的 <code class="docutils literal notranslate"><span class="pre">generate_moveit_nodes()</span></code> 函数提取这些参数并传递给 MoveIt 启动文件：</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">arm_group_name</span> <span class="o">=</span> <span class="n">robot_config</span><span class="p">[</span><span class="s1">&#39;moveit&#39;</span><span class="p">][</span><span class="s1">&#39;arm_group_name&#39;</span><span class="p">]</span>
-<span class="n">base_link</span> <span class="o">=</span> <span class="n">robot_config</span><span class="p">[</span><span class="s1">&#39;moveit&#39;</span><span class="p">][</span><span class="s1">&#39;base_link&#39;</span><span class="p">]</span>
-<span class="n">ee_link</span> <span class="o">=</span> <span class="n">robot_config</span><span class="p">[</span><span class="s1">&#39;moveit&#39;</span><span class="p">][</span><span class="s1">&#39;ee_link&#39;</span><span class="p">]</span>
-<span class="n">shoulder_link</span> <span class="o">=</span> <span class="n">robot_config</span><span class="p">[</span><span class="s1">&#39;moveit&#39;</span><span class="p">][</span><span class="s1">&#39;shoulder_link&#39;</span><span class="p">]</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">arm_group_name</span> <span class="o">=</span> <span class="n">robot_config</span><span class="p">[</span><span class="s1">'moveit'</span><span class="p">][</span><span class="s1">'arm_group_name'</span><span class="p">]</span>
+<span class="n">base_link</span> <span class="o">=</span> <span class="n">robot_config</span><span class="p">[</span><span class="s1">'moveit'</span><span class="p">][</span><span class="s1">'base_link'</span><span class="p">]</span>
+<span class="n">ee_link</span> <span class="o">=</span> <span class="n">robot_config</span><span class="p">[</span><span class="s1">'moveit'</span><span class="p">][</span><span class="s1">'ee_link'</span><span class="p">]</span>
+<span class="n">shoulder_link</span> <span class="o">=</span> <span class="n">robot_config</span><span class="p">[</span><span class="s1">'moveit'</span><span class="p">][</span><span class="s1">'shoulder_link'</span><span class="p">]</span>
 
 <span class="n">moveit_launch</span> <span class="o">=</span> <span class="n">IncludeLaunchDescription</span><span class="p">(</span>
     <span class="n">PythonLaunchDescriptionSource</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">moveit_launch_file</span><span class="p">)),</span>
     <span class="n">launch_arguments</span><span class="o">=</span><span class="p">{</span>
-        <span class="s1">&#39;arm_group_name&#39;</span><span class="p">:</span> <span class="n">arm_group_name</span><span class="p">,</span>
-        <span class="s1">&#39;base_link&#39;</span><span class="p">:</span> <span class="n">base_link</span><span class="p">,</span>
-        <span class="s1">&#39;ee_link&#39;</span><span class="p">:</span> <span class="n">ee_link</span><span class="p">,</span>
-        <span class="s1">&#39;shoulder_link&#39;</span><span class="p">:</span> <span class="n">shoulder_link</span><span class="p">,</span>
+        <span class="s1">'arm_group_name'</span><span class="p">:</span> <span class="n">arm_group_name</span><span class="p">,</span>
+        <span class="s1">'base_link'</span><span class="p">:</span> <span class="n">base_link</span><span class="p">,</span>
+        <span class="s1">'ee_link'</span><span class="p">:</span> <span class="n">ee_link</span><span class="p">,</span>
+        <span class="s1">'shoulder_link'</span><span class="p">:</span> <span class="n">shoulder_link</span><span class="p">,</span>
     <span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
 <span class="p">)</span>
 </pre></div>

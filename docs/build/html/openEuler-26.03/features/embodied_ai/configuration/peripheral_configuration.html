@@ -297,7 +297,7 @@
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camera</span>
 <span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">front</span>
 <span class="w">  </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">realsense</span>
-<span class="w">  </span><span class="nt">serial_number</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;&quot;</span><span class="w">           </span><span class="c1"># 可选：指定设备序列号</span>
+<span class="w">  </span><span class="nt">serial_number</span><span class="p">:</span><span class="w"> </span><span class="s">""</span><span class="w">           </span><span class="c1"># 可选：指定设备序列号</span>
 <span class="w">  </span><span class="nt">width</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">640</span>
 <span class="w">  </span><span class="nt">height</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">480</span>
 <span class="w">  </span><span class="nt">fps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">30</span>
@@ -517,9 +517,9 @@ ros2<span class="w"> </span>run<span class="w"> </span>camera_calibration<span c
 </ul>
 <p>加载器将这些标准化为 <code class="docutils literal notranslate"><span class="pre">index_or_port</span></code>：</p>
 <p><a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/src/robot_config/robot_config/loader.py#L44-L47">src/robot_config/robot_config/loader.py:44-47</a></p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">index_or_port</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;index&quot;</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;port&quot;</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;serial_number&quot;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
-<span class="k">if</span> <span class="n">driver</span> <span class="o">==</span> <span class="s2">&quot;realsense&quot;</span> <span class="ow">and</span> <span class="s2">&quot;serial_number&quot;</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
-    <span class="n">index_or_port</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;serial_number&quot;</span><span class="p">]</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">index_or_port</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"index"</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"port"</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"serial_number"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+<span class="k">if</span> <span class="n">driver</span> <span class="o">==</span> <span class="s2">"realsense"</span> <span class="ow">and</span> <span class="s2">"serial_number"</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
+    <span class="n">index_or_port</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"serial_number"</span><span class="p">]</span>
 </pre></div>
 </div>
 <p><strong>来源</strong>：<a class="reference external" href="https://gitcode.com/openeuler/IB_Robot/blob/9e382ea2320c3260b03e9c838696f8ac89eb8944/src/robot_config/robot_config/loader.py#L25-L63">src/robot_config/robot_config/loader.py:25-63</a></p>
@@ -559,14 +559,14 @@ ros2<span class="w"> </span>run<span class="w"> </span>camera_calibration<span c
 <p><strong>验证示例</strong>：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 验证相机尺寸</span>
 <span class="k">if</span> <span class="n">cam</span><span class="o">.</span><span class="n">width</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">cam</span><span class="o">.</span><span class="n">height</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-    <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid camera dimensions for </span><span class="si">{</span><span class="n">cam</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">cam</span><span class="o">.</span><span class="n">width</span><span class="si">}</span><span class="s2">x</span><span class="si">{</span><span class="n">cam</span><span class="o">.</span><span class="n">height</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid camera dimensions for </span><span class="si">{</span><span class="n">cam</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">cam</span><span class="o">.</span><span class="n">width</span><span class="si">}</span><span class="s2">x</span><span class="si">{</span><span class="n">cam</span><span class="o">.</span><span class="n">height</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="c1"># 验证契约-外设链接</span>
 <span class="k">for</span> <span class="n">obs</span> <span class="ow">in</span> <span class="n">config</span><span class="o">.</span><span class="n">contract</span><span class="o">.</span><span class="n">observations</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">obs</span><span class="o">.</span><span class="n">peripheral</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">obs</span><span class="o">.</span><span class="n">peripheral</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">camera_names</span><span class="p">:</span>
             <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Observation &#39;</span><span class="si">{</span><span class="n">obs</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">&#39; references undefined peripheral: </span><span class="si">{</span><span class="n">obs</span><span class="o">.</span><span class="n">peripheral</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="sa">f</span><span class="s2">"Observation '</span><span class="si">{</span><span class="n">obs</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">' references undefined peripheral: </span><span class="si">{</span><span class="n">obs</span><span class="o">.</span><span class="n">peripheral</span><span class="si">}</span><span class="s2">"</span>
             <span class="p">)</span>
 </pre></div>
 </div>
@@ -686,7 +686,7 @@ ros2<span class="w"> </span>run<span class="w"> </span>camera_calibration<span c
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">desk_mic</span>
 <span class="w">    </span><span class="nt">driver</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">audio_ros</span>
 <span class="w">    </span><span class="nt">params</span><span class="p">:</span>
-<span class="w">      </span><span class="nt">device_id</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;hw:1,0&quot;</span>
+<span class="w">      </span><span class="nt">device_id</span><span class="p">:</span><span class="w"> </span><span class="s">"hw:1,0"</span>
 <span class="w">      </span><span class="nt">sample_rate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">44100</span>
 <span class="w">      </span><span class="nt">channels</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
 <span class="w">    </span><span class="nt">frame_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">microphone_frame</span>
@@ -697,11 +697,11 @@ ros2<span class="w"> </span>run<span class="w"> </span>camera_calibration<span c
     <span class="c1"># 通用外设</span>
     <span class="n">peripherals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
         <span class="n">PeripheralConfig</span><span class="p">(</span>
-            <span class="nb">type</span><span class="o">=</span><span class="n">periph_data</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">],</span>
-            <span class="n">name</span><span class="o">=</span><span class="n">periph_data</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span>
-            <span class="n">driver</span><span class="o">=</span><span class="n">periph_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;driver&quot;</span><span class="p">,</span> <span class="s2">&quot;generic&quot;</span><span class="p">),</span>
-            <span class="n">params</span><span class="o">=</span><span class="n">periph_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;params&quot;</span><span class="p">,</span> <span class="p">{}),</span>
-            <span class="n">frame_id</span><span class="o">=</span><span class="n">periph_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;frame_id&quot;</span><span class="p">),</span>
+            <span class="nb">type</span><span class="o">=</span><span class="n">periph_data</span><span class="p">[</span><span class="s2">"type"</span><span class="p">],</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">periph_data</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
+            <span class="n">driver</span><span class="o">=</span><span class="n">periph_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"driver"</span><span class="p">,</span> <span class="s2">"generic"</span><span class="p">),</span>
+            <span class="n">params</span><span class="o">=</span><span class="n">periph_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"params"</span><span class="p">,</span> <span class="p">{}),</span>
+            <span class="n">frame_id</span><span class="o">=</span><span class="n">periph_data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"frame_id"</span><span class="p">),</span>
         <span class="p">)</span>
     <span class="p">)</span>
 </pre></div>

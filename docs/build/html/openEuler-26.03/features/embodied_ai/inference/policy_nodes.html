@@ -292,13 +292,13 @@
 </ol>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 来自 lerobot_policy_node.py:180-203</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_load_policy_config</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;加载模型 config.json 以获取所需的 input_features。&quot;&quot;&quot;</span>
-    <span class="n">config_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">policy_path</span><span class="p">)</span> <span class="o">/</span> <span class="s2">&quot;config.json&quot;</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">config_path</span><span class="p">,</span> <span class="s2">&quot;r&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""加载模型 config.json 以获取所需的 input_features。"""</span>
+    <span class="n">config_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">policy_path</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"config.json"</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">config_path</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_policy_config</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
 
     <span class="c1"># 提取所需的输入特征</span>
-    <span class="n">input_features</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_policy_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;input_features&quot;</span><span class="p">,</span> <span class="p">{})</span>
+    <span class="n">input_features</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_policy_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"input_features"</span><span class="p">,</span> <span class="p">{})</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_required_inputs</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">input_features</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
 </pre></div>
 </div>
@@ -424,10 +424,10 @@
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_state_specs</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="k">for</span> <span class="n">sv</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_state_specs</span><span class="p">:</span>
-            <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">sv</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">sv</span><span class="o">.</span><span class="n">topic</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39;/&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;_&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sv</span><span class="o">.</span><span class="n">key</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">sv</span><span class="o">.</span><span class="n">topic</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'/'</span><span class="p">,</span><span class="w"> </span><span class="s1">'_'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
             <span class="n">v</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subs</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="o">.</span><span class="n">buf</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">sample_t_ns</span><span class="p">)</span>
             <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">v</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_obs_zero</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
-        <span class="n">obs_frame</span><span class="p">[</span><span class="s2">&quot;observation.state&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
+        <span class="n">obs_frame</span><span class="p">[</span><span class="s2">"observation.state"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
 </pre></div>
 </div>
 <p><strong>源码：</strong>
@@ -500,7 +500,7 @@
 <p><strong>执行：</strong></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 来自 lerobot_policy_node.py:491-493</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_execute_monolithic</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">obs_frame</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">CoordinatorResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;在单体模式下执行推理（零拷贝）。&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""在单体模式下执行推理（零拷贝）。"""</span>
     <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_coordinator</span><span class="p">(</span><span class="n">obs_frame</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -553,7 +553,7 @@
 
     <span class="c1"># 2. 生成请求 ID 并创建事件</span>
     <span class="n">request_id</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">())</span>
-    <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;task.request_id&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">request_id</span><span class="p">]</span>
+    <span class="n">batch</span><span class="p">[</span><span class="s2">"task.request_id"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">request_id</span><span class="p">]</span>
     <span class="n">event</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">_pending_requests</span><span class="p">[</span><span class="n">request_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">event</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span>
 
@@ -564,13 +564,13 @@
     <span class="c1"># 4. 阻塞直到云端响应（带超时）</span>
     <span class="n">success</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">request_timeout</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">success</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Inference timeout for request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Inference timeout for request </span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="c1"># 5. 获取云端结果</span>
     <span class="n">cloud_result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_requests</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">request_id</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
 
     <span class="c1"># 6. 本地后处理</span>
-    <span class="n">action</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_postprocessor</span><span class="p">(</span><span class="n">cloud_result</span><span class="p">[</span><span class="s2">&quot;action&quot;</span><span class="p">])</span>
+    <span class="n">action</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_postprocessor</span><span class="p">(</span><span class="n">cloud_result</span><span class="p">[</span><span class="s2">"action"</span><span class="p">])</span>
 
     <span class="k">return</span> <span class="n">CoordinatorResult</span><span class="p">(</span><span class="n">action</span><span class="o">=</span><span class="n">action</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
 </pre></div>
@@ -579,7 +579,7 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 来自 lerobot_policy_node.py:556-584</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_cloud_result_callback</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">msg</span><span class="p">:</span> <span class="n">VariantsList</span><span class="p">):</span>
     <span class="n">batch</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">from_variant</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_device</span><span class="p">)</span>
-    <span class="n">request_id</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;action.request_id&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">request_id</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"action.request_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="k">if</span> <span class="n">request_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_requests</span><span class="p">:</span>
         <span class="n">req</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending_requests</span><span class="p">[</span><span class="n">request_id</span><span class="p">]</span>
@@ -669,7 +669,7 @@
 </tbody>
 </table>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 来自 pure_inference_node.py:43-79</span>
-<span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;pure_inference&quot;</span><span class="p">,</span> <span class="o">...</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">node_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"pure_inference"</span><span class="p">,</span> <span class="o">...</span><span class="p">):</span>
     <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">node_name</span><span class="p">)</span>
 
     <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="o">=</span> <span class="n">PureInferenceEngine</span><span class="p">(</span><span class="n">policy_path</span><span class="o">=</span><span class="n">policy_path</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span>
@@ -693,7 +693,7 @@
     <span class="n">batch</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">from_variant</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">_device</span><span class="p">)</span>
 
     <span class="c1"># 2. 提取 request_id（用于响应匹配）</span>
-    <span class="n">req_list</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;task.request_id&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">req_list</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"task.request_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
     <span class="n">request_id</span> <span class="o">=</span> <span class="n">req_list</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">req_list</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">req_list</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
 
     <span class="c1"># 3. 运行推理</span>
@@ -702,10 +702,10 @@
     <span class="n">inference_latency_ms</span> <span class="o">=</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start_time</span><span class="p">)</span> <span class="o">*</span> <span class="mf">1000.0</span>
 
     <span class="c1"># 4. 构建响应批次</span>
-    <span class="n">out_batch</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;action&quot;</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">action</span><span class="p">}</span>
+    <span class="n">out_batch</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"action"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">action</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">request_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">out_batch</span><span class="p">[</span><span class="s2">&quot;action.request_id&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">request_id</span><span class="p">]</span>
-    <span class="n">out_batch</span><span class="p">[</span><span class="s2">&quot;_latency_ms&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">inference_latency_ms</span>
+        <span class="n">out_batch</span><span class="p">[</span><span class="s2">"action.request_id"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">request_id</span><span class="p">]</span>
+    <span class="n">out_batch</span><span class="p">[</span><span class="s2">"_latency_ms"</span><span class="p">]</span> <span class="o">=</span> <span class="n">inference_latency_ms</span>
 
     <span class="c1"># 5. 编码并发布</span>
     <span class="n">out_msg</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">to_variant</span><span class="p">(</span><span class="n">out_batch</span><span class="p">)</span>
@@ -715,17 +715,17 @@
 <p><strong>消息格式：</strong></p>
 <p>输入（<code class="docutils literal notranslate"><span class="pre">/preprocessed/batch</span></code>）：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">VariantsList</span> <span class="p">{</span>
-  <span class="s2">&quot;observation.images.top&quot;</span><span class="p">:</span> <span class="n">Tensor</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">480</span><span class="p">,</span> <span class="mi">640</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span>
-  <span class="s2">&quot;observation.state&quot;</span><span class="p">:</span> <span class="n">Tensor</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">14</span><span class="p">]</span>
-  <span class="s2">&quot;task.request_id&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;uuid-string&quot;</span><span class="p">]</span>
+  <span class="s2">"observation.images.top"</span><span class="p">:</span> <span class="n">Tensor</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">480</span><span class="p">,</span> <span class="mi">640</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span>
+  <span class="s2">"observation.state"</span><span class="p">:</span> <span class="n">Tensor</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">14</span><span class="p">]</span>
+  <span class="s2">"task.request_id"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"uuid-string"</span><span class="p">]</span>
 <span class="p">}</span>
 </pre></div>
 </div>
 <p>输出（<code class="docutils literal notranslate"><span class="pre">/inference/action</span></code>）：</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">VariantsList</span> <span class="p">{</span>
-  <span class="s2">&quot;action&quot;</span><span class="p">:</span> <span class="n">Tensor</span><span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">7</span><span class="p">]</span>
-  <span class="s2">&quot;action.request_id&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;uuid-string&quot;</span><span class="p">]</span>
-  <span class="s2">&quot;_latency_ms&quot;</span><span class="p">:</span> <span class="mf">42.3</span>
+  <span class="s2">"action"</span><span class="p">:</span> <span class="n">Tensor</span><span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">7</span><span class="p">]</span>
+  <span class="s2">"action.request_id"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"uuid-string"</span><span class="p">]</span>
+  <span class="s2">"_latency_ms"</span><span class="p">:</span> <span class="mf">42.3</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -806,14 +806,14 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># 来自 launch_builders/execution.py:61-126</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">generate_monolithic_inference_node</span><span class="p">(</span><span class="n">robot_config</span><span class="p">,</span> <span class="n">control_mode</span><span class="p">,</span> <span class="n">use_sim</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
     <span class="n">inference_node</span> <span class="o">=</span> <span class="n">Node</span><span class="p">(</span>
-        <span class="n">package</span><span class="o">=</span><span class="s2">&quot;inference_service&quot;</span><span class="p">,</span>
-        <span class="n">executable</span><span class="o">=</span><span class="s2">&quot;lerobot_policy_node&quot;</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;act_inference_node&quot;</span><span class="p">,</span>
+        <span class="n">package</span><span class="o">=</span><span class="s2">"inference_service"</span><span class="p">,</span>
+        <span class="n">executable</span><span class="o">=</span><span class="s2">"lerobot_policy_node"</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"act_inference_node"</span><span class="p">,</span>
         <span class="n">parameters</span><span class="o">=</span><span class="p">[{</span>
-            <span class="s2">&quot;checkpoint&quot;</span><span class="p">:</span> <span class="n">model_config</span><span class="p">[</span><span class="s2">&quot;path&quot;</span><span class="p">],</span>
-            <span class="s2">&quot;robot_config_path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">robot_config_path</span><span class="p">),</span>
-            <span class="s2">&quot;device&quot;</span><span class="p">:</span> <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;execution_mode&quot;</span><span class="p">:</span> <span class="s2">&quot;monolithic&quot;</span><span class="p">,</span>
+            <span class="s2">"checkpoint"</span><span class="p">:</span> <span class="n">model_config</span><span class="p">[</span><span class="s2">"path"</span><span class="p">],</span>
+            <span class="s2">"robot_config_path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">robot_config_path</span><span class="p">),</span>
+            <span class="s2">"device"</span><span class="p">:</span> <span class="s2">"auto"</span><span class="p">,</span>
+            <span class="s2">"execution_mode"</span><span class="p">:</span> <span class="s2">"monolithic"</span><span class="p">,</span>
         <span class="p">}],</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">inference_node</span>
@@ -826,28 +826,28 @@
 
     <span class="c1"># 边缘节点（与单体相同，但 execution_mode=distributed）</span>
     <span class="n">edge_node</span> <span class="o">=</span> <span class="n">Node</span><span class="p">(</span>
-        <span class="n">package</span><span class="o">=</span><span class="s2">&quot;inference_service&quot;</span><span class="p">,</span>
-        <span class="n">executable</span><span class="o">=</span><span class="s2">&quot;lerobot_policy_node&quot;</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;act_inference_node&quot;</span><span class="p">,</span>
+        <span class="n">package</span><span class="o">=</span><span class="s2">"inference_service"</span><span class="p">,</span>
+        <span class="n">executable</span><span class="o">=</span><span class="s2">"lerobot_policy_node"</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"act_inference_node"</span><span class="p">,</span>
         <span class="n">parameters</span><span class="o">=</span><span class="p">[{</span>
-            <span class="s2">&quot;checkpoint&quot;</span><span class="p">:</span> <span class="n">policy_path</span><span class="p">,</span>
-            <span class="s2">&quot;robot_config_path&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">robot_config_path</span><span class="p">),</span>
-            <span class="s2">&quot;execution_mode&quot;</span><span class="p">:</span> <span class="s2">&quot;distributed&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;cloud_inference_topic&quot;</span><span class="p">:</span> <span class="s2">&quot;/preprocessed/batch&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;cloud_result_topic&quot;</span><span class="p">:</span> <span class="s2">&quot;/inference/action&quot;</span><span class="p">,</span>
+            <span class="s2">"checkpoint"</span><span class="p">:</span> <span class="n">policy_path</span><span class="p">,</span>
+            <span class="s2">"robot_config_path"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">robot_config_path</span><span class="p">),</span>
+            <span class="s2">"execution_mode"</span><span class="p">:</span> <span class="s2">"distributed"</span><span class="p">,</span>
+            <span class="s2">"cloud_inference_topic"</span><span class="p">:</span> <span class="s2">"/preprocessed/batch"</span><span class="p">,</span>
+            <span class="s2">"cloud_result_topic"</span><span class="p">:</span> <span class="s2">"/inference/action"</span><span class="p">,</span>
         <span class="p">}],</span>
     <span class="p">)</span>
     <span class="n">nodes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">edge_node</span><span class="p">)</span>
 
     <span class="c1"># 云端节点（仅纯推理）</span>
     <span class="n">cloud_node</span> <span class="o">=</span> <span class="n">Node</span><span class="p">(</span>
-        <span class="n">package</span><span class="o">=</span><span class="s2">&quot;inference_service&quot;</span><span class="p">,</span>
-        <span class="n">executable</span><span class="o">=</span><span class="s2">&quot;pure_inference_node&quot;</span><span class="p">,</span>
-        <span class="n">name</span><span class="o">=</span><span class="s2">&quot;pure_inference&quot;</span><span class="p">,</span>
+        <span class="n">package</span><span class="o">=</span><span class="s2">"inference_service"</span><span class="p">,</span>
+        <span class="n">executable</span><span class="o">=</span><span class="s2">"pure_inference_node"</span><span class="p">,</span>
+        <span class="n">name</span><span class="o">=</span><span class="s2">"pure_inference"</span><span class="p">,</span>
         <span class="n">parameters</span><span class="o">=</span><span class="p">[{</span>
-            <span class="s2">&quot;policy_path&quot;</span><span class="p">:</span> <span class="n">policy_path</span><span class="p">,</span>
-            <span class="s2">&quot;input_topic&quot;</span><span class="p">:</span> <span class="s2">&quot;/preprocessed/batch&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;output_topic&quot;</span><span class="p">:</span> <span class="s2">&quot;/inference/action&quot;</span><span class="p">,</span>
+            <span class="s2">"policy_path"</span><span class="p">:</span> <span class="n">policy_path</span><span class="p">,</span>
+            <span class="s2">"input_topic"</span><span class="p">:</span> <span class="s2">"/preprocessed/batch"</span><span class="p">,</span>
+            <span class="s2">"output_topic"</span><span class="p">:</span> <span class="s2">"/inference/action"</span><span class="p">,</span>
         <span class="p">}],</span>
     <span class="p">)</span>
     <span class="n">nodes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cloud_node</span><span class="p">)</span>
@@ -861,7 +861,7 @@
 <span class="w">    </span><span class="nt">inference</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">      </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">act_policy_v1</span>
-<span class="w">      </span><span class="nt">execution_mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">distributed</span><span class="w">  </span><span class="c1"># 或 &quot;monolithic&quot;</span>
+<span class="w">      </span><span class="nt">execution_mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">distributed</span><span class="w">  </span><span class="c1"># 或 "monolithic"</span>
 <span class="w">      </span><span class="nt">request_timeout</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5.0</span>
 <span class="w">      </span><span class="nt">cloud_inference_topic</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/preprocessed/batch</span>
 <span class="w">      </span><span class="nt">cloud_result_topic</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/inference/action</span>

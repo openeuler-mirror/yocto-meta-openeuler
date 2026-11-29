@@ -297,18 +297,18 @@
 <h3>消息结构<a class="headerlink" href="#id9" title="Permalink to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">/preprocessed/batch</span></code> (设备发布):</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-    <span class="s2">&quot;observation.images.top&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>      <span class="c1"># 形状: [B, C, H, W]</span>
-    <span class="s2">&quot;observation.images.wrist&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
-    <span class="s2">&quot;observation.state&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>            <span class="c1"># 形状: [B, state_dim]</span>
-    <span class="s2">&quot;task.request_id&quot;</span><span class="p">:</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span>                     <span class="c1"># 用于请求匹配</span>
+    <span class="s2">"observation.images.top"</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>      <span class="c1"># 形状: [B, C, H, W]</span>
+    <span class="s2">"observation.images.wrist"</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>
+    <span class="s2">"observation.state"</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>            <span class="c1"># 形状: [B, state_dim]</span>
+    <span class="s2">"task.request_id"</span><span class="p">:</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span>                     <span class="c1"># 用于请求匹配</span>
 <span class="p">}</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">/inference/action</span></code> (云端发布):</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-    <span class="s2">&quot;action&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>                       <span class="c1"># 形状: [B, chunk_size, action_dim]</span>
-    <span class="s2">&quot;action.request_id&quot;</span><span class="p">:</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span>                   <span class="c1"># 从请求回显</span>
-    <span class="s2">&quot;_latency_ms&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>                         <span class="c1"># 推理延迟</span>
+    <span class="s2">"action"</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span>                       <span class="c1"># 形状: [B, chunk_size, action_dim]</span>
+    <span class="s2">"action.request_id"</span><span class="p">:</span> <span class="p">[</span><span class="nb">int</span><span class="p">],</span>                   <span class="c1"># 从请求回显</span>
+    <span class="s2">"_latency_ms"</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>                         <span class="c1"># 推理延迟</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -350,16 +350,16 @@
     <span class="n">batch</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">from_variant</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">_device</span><span class="p">)</span>
 
     <span class="c1"># 2. 提取 request_id 用于匹配</span>
-    <span class="n">request_id</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;task.request_id&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">request_id</span> <span class="o">=</span> <span class="n">batch</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"task.request_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
 
     <span class="c1"># 3. 运行纯推理 (GPU)</span>
     <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
 
     <span class="c1"># 4. 打包输出并附带 request_id</span>
     <span class="n">out_batch</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;action&quot;</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">action</span><span class="p">,</span>
-        <span class="s2">&quot;action.request_id&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">request_id</span><span class="p">]</span> <span class="k">if</span> <span class="n">request_id</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="s2">&quot;_latency_ms&quot;</span><span class="p">:</span> <span class="n">inference_latency_ms</span><span class="p">,</span>
+        <span class="s2">"action"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">action</span><span class="p">,</span>
+        <span class="s2">"action.request_id"</span><span class="p">:</span> <span class="p">[</span><span class="n">request_id</span><span class="p">]</span> <span class="k">if</span> <span class="n">request_id</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"_latency_ms"</span><span class="p">:</span> <span class="n">inference_latency_ms</span><span class="p">,</span>
     <span class="p">}</span>
 
     <span class="c1"># 5. 发布结果</span>
@@ -424,7 +424,7 @@
 <span class="w">  </span><span class="nt">model_inference</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">inference</span><span class="p">:</span>
 <span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">      </span><span class="nt">execution_mode</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;distributed&quot;</span><span class="w">  </span><span class="c1"># 启用分布式模式</span>
+<span class="w">      </span><span class="nt">execution_mode</span><span class="p">:</span><span class="w"> </span><span class="s">"distributed"</span><span class="w">  </span><span class="c1"># 启用分布式模式</span>
 <span class="w">      </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">so101_act</span>
 </pre></div>
 </div>
@@ -540,9 +540,9 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_inference_count</span> <span class="o">%</span> <span class="mi">100</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
     <span class="n">avg_latency</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_total_latency_ms</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">_inference_count</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">get_logger</span><span class="p">()</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;Inference stats: count=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_inference_count</span><span class="si">}</span><span class="s2">, &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;avg_latency=</span><span class="si">{</span><span class="n">avg_latency</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">ms, &quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;last_latency=</span><span class="si">{</span><span class="n">inference_latency_ms</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">ms&quot;</span>
+        <span class="sa">f</span><span class="s2">"Inference stats: count=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_inference_count</span><span class="si">}</span><span class="s2">, "</span>
+        <span class="sa">f</span><span class="s2">"avg_latency=</span><span class="si">{</span><span class="n">avg_latency</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">ms, "</span>
+        <span class="sa">f</span><span class="s2">"last_latency=</span><span class="si">{</span><span class="n">inference_latency_ms</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">ms"</span>
     <span class="p">)</span>
 </pre></div>
 </div>

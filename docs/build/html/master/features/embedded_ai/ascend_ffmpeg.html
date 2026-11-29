@@ -248,7 +248,7 @@ $<span class="w"> </span>git<span class="w"> </span>checkout<span class="w"> </s
 $<span class="w"> </span>docker<span class="w"> </span>pull<span class="w"> </span><span class="nv">$IMAGE</span>
 $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </span>-d<span class="w"> </span>--name<span class="w"> </span>ascend-build<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-v<span class="w"> </span>&lt;work_dir&gt;:/root/openeuler_rootfs/work<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>--entrypoint<span class="w"> </span>/bin/bash<span class="w"> </span><span class="nv">$IMAGE</span><span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;sleep infinity&#39;</span>
+<span class="w">    </span>--entrypoint<span class="w"> </span>/bin/bash<span class="w"> </span><span class="nv">$IMAGE</span><span class="w"> </span>-c<span class="w"> </span><span class="s1">'sleep infinity'</span>
 </pre></div>
 </div>
 <p>其中 <code class="docutils literal notranslate"><span class="pre">&lt;work_dir&gt;</span></code> 是主机上的工作目录，需放置源码、补丁、CANN 安装包。</p>
@@ -263,14 +263,14 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <section id="chroot">
 <h3>2. 在 chroot 内执行命令<a class="headerlink" href="#chroot" title="Permalink to this heading"></a></h3>
 <p>容器内不能直接 <code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">run</span> <span class="pre">-it</span> <span class="pre">xxx</span> <span class="pre">bash</span></code> 进入，应使用以下形式在 aarch64 rootfs 中执行命令：</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;&lt;command&gt;&#39;</span>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'&lt;command&gt;'</span>
 </pre></div>
 </div>
 <p>注意 rootfs 内 shell 为 <code class="docutils literal notranslate"><span class="pre">/bin/bash.bash</span></code>。下文为简洁，统一用 <code class="docutils literal notranslate"><span class="pre">chroot-run</span></code> 代指该执行形式。</p>
 </section>
 <section id="id5">
 <h3>3. 验证 chroot 环境<a class="headerlink" href="#id5" title="Permalink to this heading"></a></h3>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">&#39;uname -m; gcc --version | head -1&#39;</span>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="s1">'uname -m; gcc --version | head -1'</span>
 </pre></div>
 </div>
 <p>期望输出 <code class="docutils literal notranslate"><span class="pre">aarch64</span></code> 与 gcc 12.x。chroot 内已具备 gcc、make、automake、autoconf、libtool、pkg-config、patch、python3 等构建工具。</p>
@@ -283,7 +283,7 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <h3>1. 准备 CANN 安装包<a class="headerlink" href="#cann" title="Permalink to this heading"></a></h3>
 <p>将 <code class="docutils literal notranslate"><span class="pre">Ascend-cann-toolkit_7.0.0_linux-aarch64.run</span></code> 放入工作目录（chroot 内路径为 <code class="docutils literal notranslate"><span class="pre">/work</span></code>）：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;chmod +x /work/Ascend-cann-toolkit_7.0.0_linux-aarch64.run&#39;</span>
+<span class="w">    </span><span class="s1">'chmod +x /work/Ascend-cann-toolkit_7.0.0_linux-aarch64.run'</span>
 </pre></div>
 </div>
 </section>
@@ -291,14 +291,14 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <h3>2. 修复 /var/log 符号链接<a class="headerlink" href="#var-log" title="Permalink to this heading"></a></h3>
 <p>rootfs 中 <code class="docutils literal notranslate"><span class="pre">/var/log</span></code> 是指向 <code class="docutils literal notranslate"><span class="pre">volatile/log</span></code> 的符号链接，目标目录不存在会导致提取脚本失败：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;mkdir -p /var/volatile/log&#39;</span>
+<span class="w">    </span><span class="s1">'mkdir -p /var/volatile/log'</span>
 </pre></div>
 </div>
 </section>
 <section id="id6">
 <h3>3. 第一层提取<a class="headerlink" href="#id6" title="Permalink to this heading"></a></h3>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;cd /work &amp;&amp; ./Ascend-cann-toolkit_7.0.0_linux-aarch64.run --extract=/work/cann_extract&#39;</span>
+<span class="w">    </span><span class="s1">'cd /work &amp;&amp; ./Ascend-cann-toolkit_7.0.0_linux-aarch64.run --extract=/work/cann_extract'</span>
 </pre></div>
 </div>
 </section>
@@ -306,12 +306,12 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <h3>4. 第二层提取（CANN-runtime）<a class="headerlink" href="#cann-runtime" title="Permalink to this heading"></a></h3>
 <p>第一层产物中包含若干内层 <code class="docutils literal notranslate"><span class="pre">.run</span></code> 包，其中 <code class="docutils literal notranslate"><span class="pre">CANN-runtime</span></code> 含我们需要的 ACL 头文件与 stub 库：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;cd /work/cann_extract &amp;&amp; ls *.run&#39;</span>
+<span class="w">    </span><span class="s1">'cd /work/cann_extract &amp;&amp; ls *.run'</span>
 <span class="c1"># 找到类似 Ascend-cann-runtime_7.0.0_linux-aarch64.run 的包</span>
 </pre></div>
 </div>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;cd /work/cann_extract &amp;&amp; ./Ascend-cann-runtime_7.0.0_linux-aarch64.run --extract=/work/rt_extract&#39;</span>
+<span class="w">    </span><span class="s1">'cd /work/cann_extract &amp;&amp; ./Ascend-cann-runtime_7.0.0_linux-aarch64.run --extract=/work/rt_extract'</span>
 </pre></div>
 </div>
 </section>
@@ -343,7 +343,7 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <section id="id9">
 <h3>1. 解压 FFmpeg 源码<a class="headerlink" href="#id9" title="Permalink to this heading"></a></h3>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;cd /work &amp;&amp; tar xf /work/ffmpeg/ffmpeg-6.1.1.tar.xz&#39;</span>
+<span class="w">    </span><span class="s1">'cd /work &amp;&amp; tar xf /work/ffmpeg/ffmpeg-6.1.1.tar.xz'</span>
 </pre></div>
 </div>
 <p>得到 <code class="docutils literal notranslate"><span class="pre">/work/ffmpeg-6.1.1/</span></code> 源码树。</p>
@@ -352,7 +352,7 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <h3>2. 应用 ascend 补丁<a class="headerlink" href="#id10" title="Permalink to this heading"></a></h3>
 <p>将下载的补丁放入工作目录后应用：</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;cd /work/ffmpeg-6.1.1 &amp;&amp; patch -p1 &lt; /work/ffmpeg-6.1.1-ascend.patch&#39;</span>
+<span class="w">    </span><span class="s1">'cd /work/ffmpeg-6.1.1 &amp;&amp; patch -p1 &lt; /work/ffmpeg-6.1.1-ascend.patch'</span>
 </pre></div>
 </div>
 <p>预期输出 14 个 <code class="docutils literal notranslate"><span class="pre">patching</span> <span class="pre">file</span> <span class="pre">...</span></code>，无 <code class="docutils literal notranslate"><span class="pre">FAILED</span></code>。补丁涵盖：</p>
@@ -369,18 +369,18 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <section id="id12">
 <h3>1. 配置<a class="headerlink" href="#id12" title="Permalink to this heading"></a></h3>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;cd /work/ffmpeg-6.1.1 &amp;&amp; \</span>
+<span class="w">    </span><span class="s1">'cd /work/ffmpeg-6.1.1 &amp;&amp; \</span>
 <span class="s1">     export LD_LIBRARY_PATH=/work/rt_extract/runtime/lib64/stub/aarch64:$LD_LIBRARY_PATH &amp;&amp; \</span>
 <span class="s1">     ./configure \</span>
 <span class="s1">       --prefix=/usr/local/ffmpeg-ascend \</span>
 <span class="s1">       --enable-shared \</span>
-<span class="s1">       --extra-cflags=&quot;-I/work/rt_extract/runtime/include&quot; \</span>
-<span class="s1">       --extra-ldflags=&quot;-L/work/rt_extract/runtime/lib64/stub/aarch64&quot; \</span>
-<span class="s1">       --extra-libs=&quot;-lacl_dvpp_mpi -lascendcl&quot; \</span>
+<span class="s1">       --extra-cflags="-I/work/rt_extract/runtime/include" \</span>
+<span class="s1">       --extra-ldflags="-L/work/rt_extract/runtime/lib64/stub/aarch64" \</span>
+<span class="s1">       --extra-libs="-lacl_dvpp_mpi -lascendcl" \</span>
 <span class="s1">       --enable-decoder=h264_ascend \</span>
 <span class="s1">       --enable-decoder=h265_ascend \</span>
 <span class="s1">       --enable-encoder=h264_ascend \</span>
-<span class="s1">       --enable-encoder=h265_ascend&#39;</span>
+<span class="s1">       --enable-encoder=h265_ascend'</span>
 </pre></div>
 </div>
 <div class="admonition note">
@@ -394,9 +394,9 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <section id="id13">
 <h3>2. 编译与安装<a class="headerlink" href="#id13" title="Permalink to this heading"></a></h3>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;cd /work/ffmpeg-6.1.1 &amp;&amp; \</span>
+<span class="w">    </span><span class="s1">'cd /work/ffmpeg-6.1.1 &amp;&amp; \</span>
 <span class="s1">     export LD_LIBRARY_PATH=/work/rt_extract/runtime/lib64/stub/aarch64:$LD_LIBRARY_PATH &amp;&amp; \</span>
-<span class="s1">     make -j$(nproc) &amp;&amp; make install&#39;</span>
+<span class="s1">     make -j$(nproc) &amp;&amp; make install'</span>
 </pre></div>
 </div>
 <p>由于 chroot 走 qemu 模拟，完整编译耗时较长（约 15~30 分钟，取决于宿主性能）。</p>
@@ -404,10 +404,10 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <section id="id14">
 <h3>3. 验证构建产物<a class="headerlink" href="#id14" title="Permalink to this heading"></a></h3>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;export LD_LIBRARY_PATH=/usr/local/ffmpeg-ascend/lib:/work/rt_extract/runtime/lib64/stub/aarch64:$LD_LIBRARY_PATH &amp;&amp; \</span>
+<span class="w">    </span><span class="s1">'export LD_LIBRARY_PATH=/usr/local/ffmpeg-ascend/lib:/work/rt_extract/runtime/lib64/stub/aarch64:$LD_LIBRARY_PATH &amp;&amp; \</span>
 <span class="s1">     /usr/local/ffmpeg-ascend/bin/ffmpeg -hwaccels 2&gt;/dev/null | grep ascend &amp;&amp; \</span>
 <span class="s1">     /usr/local/ffmpeg-ascend/bin/ffmpeg -hide_banner -encoders 2&gt;/dev/null | grep ascend &amp;&amp; \</span>
-<span class="s1">     /usr/local/ffmpeg-ascend/bin/ffmpeg -hide_banner -decoders 2&gt;/dev/null | grep ascend&#39;</span>
+<span class="s1">     /usr/local/ffmpeg-ascend/bin/ffmpeg -hide_banner -decoders 2&gt;/dev/null | grep ascend'</span>
 </pre></div>
 </div>
 <p>期望输出：</p>
@@ -430,9 +430,9 @@ $<span class="w"> </span>docker<span class="w"> </span>run<span class="w"> </spa
 <section id="staging">
 <h3>1. 准备 staging 树<a class="headerlink" href="#staging" title="Permalink to this heading"></a></h3>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>$<span class="w"> </span>docker<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>ascend-build<span class="w"> </span>/usr/sbin/chroot<span class="w"> </span>/root/openeuler_rootfs<span class="w"> </span>/bin/bash.bash<span class="w"> </span>-c<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span><span class="s1">&#39;mkdir -p /work/staging/usr/local &amp;&amp; \</span>
+<span class="w">    </span><span class="s1">'mkdir -p /work/staging/usr/local &amp;&amp; \</span>
 <span class="s1">     cp -a /usr/local/ffmpeg-ascend /work/staging/usr/local/ &amp;&amp; \</span>
-<span class="s1">     cd /work/staging &amp;&amp; tar czf /work/staging.tar.gz .&#39;</span>
+<span class="s1">     cd /work/staging &amp;&amp; tar czf /work/staging.tar.gz .'</span>
 </pre></div>
 </div>
 </section>
@@ -463,17 +463,17 @@ rm -rf %{buildroot}
 mkdir -p %{buildroot}
 tar xzf %{SOURCE0} -C %{buildroot}
 mkdir -p %{buildroot}%{_sysconfdir}/ld.so.conf.d
-echo &quot;/usr/local/ffmpeg-ascend/lib&quot; &gt; %{buildroot}%{_sysconfdir}/ld.so.conf.d/ffmpeg-ascend.conf
+echo "/usr/local/ffmpeg-ascend/lib" &gt; %{buildroot}%{_sysconfdir}/ld.so.conf.d/ffmpeg-ascend.conf
 mkdir -p %{buildroot}%{_bindir}
-cat &gt; %{buildroot}%{_bindir}/ffmpeg-ascend &lt;&lt;&#39;EOF&#39;
+cat &gt; %{buildroot}%{_bindir}/ffmpeg-ascend &lt;&lt;'EOF'
 #!/bin/bash
 FFMPEG_LIB=/usr/local/ffmpeg-ascend/lib
 for p in /usr/local/Ascend/ascend-toolkit/latest/aarch64/lib64 \
          /usr/local/Ascend/driver/lib64; do
-    [ -d &quot;$p&quot; ] &amp;&amp; EXTRA=&quot;$EXTRA:$p&quot;
+    [ -d "$p" ] &amp;&amp; EXTRA="$EXTRA:$p"
 done
-export LD_LIBRARY_PATH=&quot;$FFMPEG_LIB$EXTRA${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}&quot;
-exec /usr/local/ffmpeg-ascend/bin/ffmpeg &quot;$@&quot;
+export LD_LIBRARY_PATH="$FFMPEG_LIB$EXTRA${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /usr/local/ffmpeg-ascend/bin/ffmpeg "$@"
 EOF
 chmod 0755 %{buildroot}%{_bindir}/ffmpeg-ascend
 

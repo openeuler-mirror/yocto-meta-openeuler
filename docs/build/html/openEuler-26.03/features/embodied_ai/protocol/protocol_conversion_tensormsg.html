@@ -288,10 +288,10 @@
 <h3>编码器注册<a class="headerlink" href="#id3" title="Permalink to this heading"></a></h3>
 <p>编码器将 Python 数据（张量、数组、序列）转换为 ROS 消息：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># From converter.py:162-170</span>
-<span class="nd">@register_encoder</span><span class="p">(</span><span class="s2">&quot;geometry_msgs/msg/Twist&quot;</span><span class="p">)</span>
+<span class="nd">@register_encoder</span><span class="p">(</span><span class="s2">"geometry_msgs/msg/Twist"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_enc_twist</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">clamp</span><span class="p">):</span>
-    <span class="k">if</span> <span class="n">names</span><span class="p">:</span> <span class="k">return</span> <span class="n">_encode_via_dotted_paths</span><span class="p">(</span><span class="s2">&quot;geometry_msgs/msg/Twist&quot;</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">clamp</span><span class="p">)</span>
-    <span class="n">msg</span> <span class="o">=</span> <span class="n">get_message</span><span class="p">(</span><span class="s2">&quot;geometry_msgs/msg/Twist&quot;</span><span class="p">)()</span>
+    <span class="k">if</span> <span class="n">names</span><span class="p">:</span> <span class="k">return</span> <span class="n">_encode_via_dotted_paths</span><span class="p">(</span><span class="s2">"geometry_msgs/msg/Twist"</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">clamp</span><span class="p">)</span>
+    <span class="n">msg</span> <span class="o">=</span> <span class="n">get_message</span><span class="p">(</span><span class="s2">"geometry_msgs/msg/Twist"</span><span class="p">)()</span>
     <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">clamp</span><span class="p">:</span> <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">clamp</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">clamp</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">arr</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">linear</span><span class="o">.</span><span class="n">x</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">arr</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
@@ -304,20 +304,20 @@
 <h3>解码器注册<a class="headerlink" href="#id4" title="Permalink to this heading"></a></h3>
 <p>解码器从 ROS 消息中提取 NumPy 数组，应用契约规范：</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># From converter.py:172-232</span>
-<span class="nd">@register_decoder</span><span class="p">(</span><span class="s2">&quot;sensor_msgs/msg/Image&quot;</span><span class="p">)</span>
+<span class="nd">@register_decoder</span><span class="p">(</span><span class="s2">"sensor_msgs/msg/Image"</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_dec_image</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">spec</span><span class="p">):</span>
     <span class="n">h</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">height</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">width</span><span class="p">)</span>
-    <span class="n">enc</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="s2">&quot;encoding&quot;</span><span class="p">,</span> <span class="s2">&quot;bgr8&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="n">enc</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="s2">"encoding"</span><span class="p">,</span> <span class="s2">"bgr8"</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
     <span class="n">raw</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">frombuffer</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
 
-    <span class="n">resize_hw</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">image_resize</span> <span class="k">if</span> <span class="n">spec</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="s1">&#39;image_resize&#39;</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">resize_hw</span> <span class="o">=</span> <span class="n">spec</span><span class="o">.</span><span class="n">image_resize</span> <span class="k">if</span> <span class="n">spec</span> <span class="ow">and</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="s1">'image_resize'</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
 
     <span class="c1"># Handle RGB/BGR/RGBA/BGRA</span>
-    <span class="k">if</span> <span class="n">enc</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;rgb8&quot;</span><span class="p">,</span> <span class="s2">&quot;bgr8&quot;</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">enc</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"rgb8"</span><span class="p">,</span> <span class="s2">"bgr8"</span><span class="p">):</span>
         <span class="n">ch</span> <span class="o">=</span> <span class="mi">3</span>
         <span class="n">row</span> <span class="o">=</span> <span class="n">raw</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">step</span><span class="p">)[:,</span> <span class="p">:</span> <span class="n">w</span> <span class="o">*</span> <span class="n">ch</span><span class="p">]</span>
         <span class="n">arr</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">ch</span><span class="p">)</span>
-        <span class="n">hwc_rgb</span> <span class="o">=</span> <span class="n">arr</span> <span class="k">if</span> <span class="n">enc</span> <span class="o">==</span> <span class="s2">&quot;rgb8&quot;</span> <span class="k">else</span> <span class="n">arr</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">hwc_rgb</span> <span class="o">=</span> <span class="n">arr</span> <span class="k">if</span> <span class="n">enc</span> <span class="o">==</span> <span class="s2">"rgb8"</span> <span class="k">else</span> <span class="n">arr</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="p">::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
 
     <span class="k">if</span> <span class="n">resize_hw</span><span class="p">:</span>
         <span class="n">hwc_rgb</span> <span class="o">=</span> <span class="n">nearest_resize_rgb</span><span class="p">(</span><span class="n">hwc_rgb</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">resize_hw</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">resize_hw</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
@@ -461,12 +461,12 @@
 <span class="w">  </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sensor_msgs/msg/JointState</span>
 <span class="w">  </span><span class="nt">selector</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">names</span><span class="p">:</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;position.1&quot;</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;position.2&quot;</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;position.3&quot;</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;position.4&quot;</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;position.5&quot;</span>
-<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">&quot;position.6&quot;</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"position.1"</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"position.2"</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"position.3"</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"position.4"</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"position.5"</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="s">"position.6"</span>
 </pre></div>
 </div>
 <p>点分表示法 <code class="docutils literal notranslate"><span class="pre">position.1</span></code> 由 <code class="docutils literal notranslate"><span class="pre">dot_get()</span></code> 辅助函数解析，该函数导航消息结构并从 <code class="docutils literal notranslate"><span class="pre">position</span></code> 数组中提取索引 1 处的值。</p>
@@ -571,21 +571,21 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># From converter.py:42-63</span>
 <span class="nd">@staticmethod</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">to_variant</span><span class="p">(</span><span class="n">batch</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-    <span class="n">msg_cls</span> <span class="o">=</span> <span class="n">get_message</span><span class="p">(</span><span class="s2">&quot;ibrobot_msgs/msg/VariantsList&quot;</span><span class="p">)</span>
+    <span class="n">msg_cls</span> <span class="o">=</span> <span class="n">get_message</span><span class="p">(</span><span class="s2">"ibrobot_msgs/msg/VariantsList"</span><span class="p">)</span>
     <span class="n">msg</span> <span class="o">=</span> <span class="n">msg_cls</span><span class="p">()</span>
     <span class="n">msg</span><span class="o">.</span><span class="n">variants</span> <span class="o">=</span> <span class="p">[]</span>
 
     <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">batch</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">&#39;task&#39;</span><span class="p">,</span> <span class="s1">&#39;observation&#39;</span><span class="p">,</span> <span class="s1">&#39;action&#39;</span><span class="p">]):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">'task'</span><span class="p">,</span> <span class="s1">'observation'</span><span class="p">,</span> <span class="s1">'action'</span><span class="p">]):</span>
             <span class="k">continue</span>
 
-        <span class="n">variant_msg</span> <span class="o">=</span> <span class="n">get_message</span><span class="p">(</span><span class="s2">&quot;ibrobot_msgs/msg/Variant&quot;</span><span class="p">)()</span>
+        <span class="n">variant_msg</span> <span class="o">=</span> <span class="n">get_message</span><span class="p">(</span><span class="s2">"ibrobot_msgs/msg/Variant"</span><span class="p">)()</span>
         <span class="n">variant_msg</span><span class="o">.</span><span class="n">key</span> <span class="o">=</span> <span class="n">key</span>
 
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">Tensor</span><span class="p">):</span>
             <span class="n">_fill_variant_from_tensor</span><span class="p">(</span><span class="n">variant_msg</span><span class="p">,</span> <span class="n">value</span><span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">value</span><span class="p">):</span>
-            <span class="n">variant_msg</span><span class="o">.</span><span class="n">type</span> <span class="o">=</span> <span class="s2">&quot;string_array&quot;</span>
+            <span class="n">variant_msg</span><span class="o">.</span><span class="n">type</span> <span class="o">=</span> <span class="s2">"string_array"</span>
             <span class="n">variant_msg</span><span class="o">.</span><span class="n">string_array</span> <span class="o">=</span> <span class="n">value</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">continue</span>
@@ -676,10 +676,10 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">tensormsg.converter</span><span class="w"> </span><span class="kn">import</span> <span class="n">TensorMsgConverter</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">robot_config.loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_robot_config</span>
 
-<span class="n">config</span> <span class="o">=</span> <span class="n">load_robot_config</span><span class="p">(</span><span class="s2">&quot;so101_single_arm.yaml&quot;</span><span class="p">)</span>
+<span class="n">config</span> <span class="o">=</span> <span class="n">load_robot_config</span><span class="p">(</span><span class="s2">"so101_single_arm.yaml"</span><span class="p">)</span>
 
 <span class="c1"># Find observation spec by key</span>
-<span class="n">obs_spec</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">o</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">config</span><span class="o">.</span><span class="n">contract</span><span class="o">.</span><span class="n">observations</span> <span class="k">if</span> <span class="n">o</span><span class="o">.</span><span class="n">key</span> <span class="o">==</span> <span class="s2">&quot;observation.images.top&quot;</span><span class="p">)</span>
+<span class="n">obs_spec</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">o</span> <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">config</span><span class="o">.</span><span class="n">contract</span><span class="o">.</span><span class="n">observations</span> <span class="k">if</span> <span class="n">o</span><span class="o">.</span><span class="n">key</span> <span class="o">==</span> <span class="s2">"observation.images.top"</span><span class="p">)</span>
 
 <span class="c1"># Callback receives ROS message</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">image_callback</span><span class="p">(</span><span class="n">msg</span><span class="p">):</span>
@@ -703,8 +703,8 @@
 
 <span class="c1"># Find action spec</span>
 <span class="n">action_spec</span> <span class="o">=</span> <span class="n">config</span><span class="o">.</span><span class="n">contract</span><span class="o">.</span><span class="n">actions</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-<span class="n">ros_type</span> <span class="o">=</span> <span class="n">action_spec</span><span class="o">.</span><span class="n">publish</span><span class="p">[</span><span class="s1">&#39;type&#39;</span><span class="p">]</span>
-<span class="n">names</span> <span class="o">=</span> <span class="n">action_spec</span><span class="o">.</span><span class="n">selector</span><span class="p">[</span><span class="s1">&#39;names&#39;</span><span class="p">]</span>
+<span class="n">ros_type</span> <span class="o">=</span> <span class="n">action_spec</span><span class="o">.</span><span class="n">publish</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span>
+<span class="n">names</span> <span class="o">=</span> <span class="n">action_spec</span><span class="o">.</span><span class="n">selector</span><span class="p">[</span><span class="s1">'names'</span><span class="p">]</span>
 
 <span class="c1"># Encode to ROS message</span>
 <span class="n">msg</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span>
@@ -725,8 +725,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">tensormsg.converter</span><span class="w"> </span><span class="kn">import</span> <span class="n">TensorMsgConverter</span>
 
 <span class="n">batch</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;observation.images.top&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">480</span><span class="p">,</span> <span class="mi">640</span><span class="p">),</span>
-    <span class="s2">&quot;observation.state&quot;</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
+    <span class="s2">"observation.images.top"</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">480</span><span class="p">,</span> <span class="mi">640</span><span class="p">),</span>
+    <span class="s2">"observation.state"</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">randn</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
 <span class="p">}</span>
 
 <span class="n">variants_msg</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">to_variant</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
@@ -734,7 +734,7 @@
 
 <span class="c1"># Cloud node: deserialize and move to GPU</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">batch_callback</span><span class="p">(</span><span class="n">variants_msg</span><span class="p">):</span>
-    <span class="n">batch</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">from_variant</span><span class="p">(</span><span class="n">variants_msg</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">&quot;cuda&quot;</span><span class="p">))</span>
+    <span class="n">batch</span> <span class="o">=</span> <span class="n">TensorMsgConverter</span><span class="o">.</span><span class="n">from_variant</span><span class="p">(</span><span class="n">variants_msg</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">"cuda"</span><span class="p">))</span>
     <span class="c1"># batch tensors are now on GPU, ready for inference</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
 </pre></div>
