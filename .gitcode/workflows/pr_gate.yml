@@ -82,6 +82,27 @@ jobs:
           echo "Building documentation..."
           bash .gitcode/workflows/scripts/build_docs.sh
 
+  code_check:
+    name: Check commits
+    runs-on: [self-hosted, embedded_master, x86, cpu=4]
+    container:
+      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source code
+        uses: checkout
+
+      - name: Point the gate at the PR
+        env:
+          # keep enough PR history for the per-commit checks
+          GATE_PR_FETCH_DEPTH: '200'
+        run: bash .gitcode/workflows/scripts/checkout_pr.sh
+
+      - name: Check commit messages and scope
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/check_commits.sh
+
   build_qemu_aarch64:
     name: Build qemu-aarch64
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
@@ -201,3 +222,37 @@ jobs:
           echo "Building phytium..."
           bash .gitcode/workflows/scripts/build_image.sh \
             aarch64 phytium
+
+  label_pr:
+    name: Label PR
+    needs:
+      - build_docs
+      - code_check
+      - build_qemu_aarch64
+      - build_qemu_arm32
+      - build_x86_64
+      - build_hieulerpi1
+      - build_qemu_riscv64
+      - build_phytium
+    # run even when a build failed, so every completed gate run leaves
+    # exactly one of ci_successful / ci_failed on the PR
+    if: always()
+    runs-on: [self-hosted, embedded_master, x86, cpu=4]
+    container:
+      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+    timeout-minutes: 10
+    env:
+      GATE_JOB_RESULTS: ${{ needs.build_docs.result }},${{ needs.code_check.result }},${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }}
+      # the runner token cannot write v5 labels; a personal token is
+      # needed. GATE_LABEL_TOKEN is preferred, DOCS_PUSH_TOKEN is the
+      # already provisioned fallback.
+      GATE_LABEL_TOKEN: ${{ secrets.GATE_LABEL_TOKEN }}
+      DOCS_PUSH_TOKEN: ${{ secrets.DOCS_PUSH_TOKEN }}
+    steps:
+      - name: Checkout source code
+        uses: checkout
+
+      - name: Apply the gate result label
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/label_pr.sh

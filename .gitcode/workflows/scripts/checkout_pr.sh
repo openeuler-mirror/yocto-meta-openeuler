@@ -36,6 +36,8 @@
 set -u
 
 GATE_PR_CODE_DIR="${GATE_PR_CODE_DIR:-/tmp/gate-pr-code}"
+GATE_PR_META_FILE="${GATE_PR_META_FILE:-/tmp/gate-pr-meta.json}"
+rm -f "${GATE_PR_META_FILE}"
 
 # Write the docs decision as a step output (only meaningful when the
 # invoking step declares an id). Callers default to building docs when
@@ -469,6 +471,16 @@ rm -rf "${GATE_PR_CODE_DIR}"
 git worktree prune
 if git worktree add --detach "${GATE_PR_CODE_DIR}" FETCH_HEAD; then
     echo "PR code worktree: ${GATE_PR_CODE_DIR}"
+    python3 - "${GATE_PR_META_FILE}" "${PR_NUM}" "${PR_SHA}" \
+        "${PR_HEAD_REPO}" "${HEAD_REF}" "${BASE_REF}" <<'PYEOF'
+import json
+import sys
+
+path, pr, sha, repo, head, base = sys.argv[1:7]
+json.dump({"pr": pr, "head_sha": sha, "head_repo": repo,
+           "head_ref": head, "base_ref": base}, open(path, "w"))
+PYEOF
+    echo "PR metadata: ${GATE_PR_META_FILE}"
     echo "== code under test (PR head) =="
     git -C "${GATE_PR_CODE_DIR}" rev-parse HEAD
     git -C "${GATE_PR_CODE_DIR}" log --oneline -3

@@ -15,12 +15,14 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 
 | 检查 | job | 耗时 |
 |---|---|---|
+| 提交检查（commit_msg + commit_scope） | `code_check` | ~1 分钟 |
 | 文档构建（Sphinx，`-W` 严格模式） | `build_docs` | ~30 秒（仅 PR 触及 docs 时执行） |
 | 六个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium） | `build_*` | 每个约 5~15 分钟（视 sstate 缓存；冷缓存可达数小时） |
+| 结果标签（`ci_successful` / `ci_failed`） | `label_pr` | 全部 job 结束后 ~10 秒 |
 
 触发方式：PR open/update/reopen、PR 评论 `/retest`、页面手动 workflow_dispatch。
 结果展示在 PR 检查页（由 `associate-pr-comment` 插件关联，仅在 build_docs 的
-第一步调用一次即可）。
+第一步调用一次即可）；全部检查结束后 `label_pr` 在 PR 上打 CI 结果标签。
 
 ## 2. 文件清单
 
@@ -30,10 +32,12 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 │   └── daily_targets.yaml          # 每日构建目标清单（必须在 workflows 外，见 §13.2）
 └── workflows/
     ├── README.md                   # 本文件
-    ├── pr_gate.yml                  # PR 门禁 workflow（7 个 job）
+    ├── pr_gate.yml                  # PR 门禁 workflow（9 个 job）
     ├── daily_build.yml              # 每日构建 workflow（见 §13）
     └── scripts/
         ├── checkout_pr.sh          # 两棵检出树：脚本用默认分支，PR 代码进 worktree
+        ├── check_commits.sh        # commit_msg（gitlint）+ commit_scope
+        ├── label_pr.sh             # 根据全部 job 结果打 ci_successful / ci_failed
         ├── build_docs.sh           # 文档构建（切 jenkins 用户 + Sphinx）
         ├── build_image.sh          # 镜像构建（oebuild 全流程 + 三重判据）
         ├── daily_targets.py        # 目标选择（enabled + dispatch 子集）
@@ -385,12 +389,12 @@ ATOMGIT_HEAD_REF=test/gitcode-action ATOMGIT_BASE_REF=master \
 | `jenkinsfile_gate` pipeline | `pr_gate.yml` |
 | init 阶段 `downloadYoctoWithPr` → `clone_repo_with_pr` | `checkout_pr.sh`（run 记录解析 PR + SHA 校验 + worktree） |
 | pre 阶段（去重/抢占登记） | yml 的 `concurrency` + 平台自身 |
-| code check（commit_msg/scope） | **未移植**（可后续加 colcon/pytest 型 job 或 script 步骤） |
+| code check（commit_msg/scope） | `check_commits.sh`（gitlint 用受信 master 配置；scope 按 commit 检查，见 §15） |
 | docs 阶段（embedded-ci `openeuler_doc` = `make html -W`） | `build_docs.sh`（条件执行：PR 变更涉及 docs 时） |
 | 各镜像阶段 `dynamicBuild`/`buildTask` | `build_image.sh` + 各 `build_*` job（固定线程上限） |
 | `translateCompileToHost`（compile yaml 生成） | build_image.sh 的 python heredoc（§4.3 步骤 1） |
 | `cacheSrcDir = $shareDir/$branch/oebuild_workspace/src` | `CACHE_SRC_DIR` 同构推导（§4.5） |
-| 结果评论（comment 阶段） | **未移植**（结果只在 PR 检查页；`associate-pr-comment` 仅做关联） |
+| 结果评论（comment 阶段） | `label_pr.sh`（`ci_successful` / `ci_failed` 标签；不再回评论） |
 
 ## 10. 已知限制 / 待办
 
@@ -404,7 +408,9 @@ ATOMGIT_HEAD_REF=test/gitcode-action ATOMGIT_BASE_REF=master \
   插件行为与 oebuild 约束，与挂载无关）。
 - 共享缓存在 host 构建下同时承载 sstate 和下载目录，是读写共享（§4.5）。
 - docs 跳过依赖平台变更文件列表；列表不可用时自动退回“构建文档”。
-- `code check`（commit message / scope）未移植。
+- CI 标签需要个人 token（`GATE_LABEL_TOKEN`，未配置时回退
+  `DOCS_PUSH_TOKEN`）；runner token 无法写 v5 标签。标签失败只告警，不改变
+  构建结果。仓库没有 `ci_failed` 标签时，平台在首次给 PR 加该标签时自动创建。
 - 正式化收尾：CI 镜像推主站 `openeuler-embedded`，workflow 镜像引用同步改。
 
 ## 11. 修改后的验证清单
@@ -600,4 +606,48 @@ docs-publish-state:
 ```bash
 ag workflow run openeuler/yocto-meta-openeuler docs_publish.yml \
   -f dry_run=true -f force=false
+```
+
+## 15. 提交检查与 CI 标签
+
+### 15.1 commit_check / commit_scope
+
+`code_check` job 对 PR 的每个 commit 执行：
+
+- **commit_msg**：`gitlint --commit <sha> -C <master>/.gitlint`。规则取自受信的
+  base 检出（master），PR 修改 `.gitlint`/`scripts/gitlint` 不能放宽自己的检查。
+- **commit_scope**：单个 commit 不能同时包含 `docs/` 和其它文件；merge commit
+  跳过 scope；空 commit（没有任何文件变更）判定失败，与 Jenkins 版一致。
+- 提交列表来自 v5 PR commits API（分页）；API 不可用时退回
+  `refs/heads/<base>..HEAD`。`checkout_pr.sh` 会把
+  `pr/head_sha/head_repo/base_ref` 写到 `/tmp/gate-pr-meta.json` 供检查使用。
+- 无 PR 上下文（手动 dispatch）时跳过并返回成功；PR 事件下拿不到 PR 元数据
+  或提交对象则 fail-closed。
+
+`GATE_PR_FETCH_DEPTH=200` 只用于 code_check job；超过 200 个提交时会按 SHA
+补拉。
+
+### 15.2 CI 标签
+
+`label_pr` job 在所有检查结束后运行（`needs` 全部 job + `if: always()`）：
+
+- 任一 job 为 `failure`/`cancelled` → `ci_failed`；全部为
+  `success`/`skipped` → `ci_successful`（docs job 跳过不算失败）。
+- 加目标标签前先删除相反标签，保证 PR 上最多只有一个结果标签。
+- 标签写入需要个人 token：优先 `GATE_LABEL_TOKEN`，未配置时回退
+  `DOCS_PUSH_TOKEN`（已配置）；runner token 无法调用 v5 标签接口。
+- 给 PR 添加仓库中不存在的标签时平台会自动创建；`ci_failed` 会在生产仓首次
+  失败打标签时自动创建（颜色为平台默认色）。
+- 标签 API/权限失败只打 `::warning::`，不让整个门禁变红；构建结果已经有独立
+  check 展示。
+- 手动/无 PR 上下文直接跳过。
+
+本地调试标签脚本（会真实修改测试 PR 的标签）：
+
+```bash
+ATOMGIT_REPOSITORY=ComputingActionTest/yocto-meta-openeuler \
+ATOMGIT_API_URL=https://api.atomgit.com \
+GATE_PR_NUMBER=1 GATE_JOB_RESULTS=success \
+DOCS_PUSH_TOKEN="$(ag auth token)" \
+  bash .gitcode/workflows/scripts/label_pr.sh
 ```
