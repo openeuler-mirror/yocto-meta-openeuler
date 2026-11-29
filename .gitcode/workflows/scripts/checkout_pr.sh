@@ -48,6 +48,14 @@ write_docs_output() {
     fi
 }
 
+# False when the PR only touches docs/, .gitcode/ or the docs
+# requirements; the image jobs use it to skip their build step.
+write_code_output() {
+    if [ -n "${ATOMGIT_OUTPUT:-}" ]; then
+        echo "code_changed=$1" >>"${ATOMGIT_OUTPUT}"
+    fi
+}
+
 echo "== runner context =="
 env | grep '^ATOMGIT' | grep -v '^ATOMGIT_TOKEN=' | sort || true
 echo "plugin checkout HEAD: $(git rev-parse HEAD 2>/dev/null || echo none)"
@@ -67,11 +75,13 @@ if [ -z "${HEAD_REF}" ]; then
             echo "::error::PR event (${TRIGGER_TYPE}) carries no head ref -"
             echo "::error::failing instead of building the base branch"
             write_docs_output true
+            write_code_output true
             exit 1
             ;;
     esac
     echo "no PR context (trigger=${TRIGGER_TYPE:-<none>}) - building this checkout"
     write_docs_output true
+    write_code_output true
     echo "== build HEAD =="
     git rev-parse HEAD
     git log --oneline -3
@@ -87,6 +97,7 @@ if [ "${HEAD_REF}" = "${BASE_REF}" ]; then
     if [ "${TRIGGER_TYPE}" = "workflow_dispatch" ]; then
         echo "manual run with head equal to base (${HEAD_REF}) - building this checkout"
         write_docs_output true
+        write_code_output true
         echo "== build HEAD =="
         git rev-parse HEAD
         git log --oneline -3
@@ -308,14 +319,14 @@ else
          "(head repo: ${PR_HEAD_REPO:-unknown}, sha: ${PR_SHA:-unknown})"
 fi
 
-# Decide whether the docs job needs to build: only PRs that touch docs
-# sources or the docs toolchain do. The platform's changed-file list is
-# merge-base semantics (unlike a base..head diff), so unrelated commits
-# landing on the target branch do not rebuild docs. Any failure to
-# obtain the list keeps docs enabled (fail open).
+# Decide which optional jobs this PR needs: the docs job only for docs
+# or docs-toolchain changes, the image jobs only when a file outside
+# docs/ and .gitcode/ (and outside the docs requirements) changed. Both
+# fail open when the platform's changed-file list is unavailable.
 DOCS_CHANGED=true
+CODE_CHANGED=true
 if [ -n "${PR_NUM}" ]; then
-DOCS_CHANGED=$(python3 - "${PR_NUM}" << 'PYEOF'
+CHANGES=$(python3 - "${PR_NUM}" << 'PYEOF'
 import json
 import os
 import sys
@@ -342,6 +353,8 @@ DOCS_FILES = {
     ".gitcode/workflows/scripts/build_docs.sh",
     ".gitcode/workflows/pr_gate.yml",
 }
+NON_CODE_PREFIXES = ("docs/", ".gitcode/")
+NON_CODE_FILES = {"scripts/requirements-doc.txt"}
 
 
 def fetch_json(host, path, tok):
@@ -374,6 +387,16 @@ def is_docs(path):
     return path in DOCS_FILES
 
 
+def is_code(path):
+    if not path:
+        return False
+    if path in NON_CODE_FILES:
+        return False
+    return not path.startswith(NON_CODE_PREFIXES)
+
+
+docs_changed = False
+code_changed = False
 try:
     page = 1
     while page <= 30:
@@ -384,32 +407,40 @@ try:
                      changed.get("old_path")]
             for path in paths:
                 if is_docs(path):
-                    print("true")
-                    print("docs path changed: {}".format(path),
-                          file=sys.stderr)
-                    sys.exit(0)
+                    docs_changed = True
+                if is_code(path):
+                    code_changed = True
         if not files or len(files) < 100:
             break
         page += 1
     else:
-        print("true")
-        print("more than 30 pages of changed files; building docs",
+        docs_changed = True
+        code_changed = True
+        print("more than 30 pages of changed files; enabling all jobs",
               file=sys.stderr)
-        sys.exit(0)
-    print("false")
+    print("docs_changed={}".format("true" if docs_changed else "false"))
+    print("code_changed={}".format("true" if code_changed else "false"))
 except Exception as exc:
-    print("true")
-    print("could not list PR files ({}); building docs".format(exc),
+    print("docs_changed=true")
+    print("code_changed=true")
+    print("could not list PR files ({}); enabling all jobs".format(exc),
           file=sys.stderr)
 PYEOF
 )
+DOCS_CHANGED="$(printf '%s\n' "${CHANGES}" | sed -n 's/^docs_changed=//p')"
+CODE_CHANGED="$(printf '%s\n' "${CHANGES}" | sed -n 's/^code_changed=//p')"
 fi
 case "${DOCS_CHANGED}" in
     true|false) ;;
     *) DOCS_CHANGED=true ;;
 esac
-echo "docs gate: docs_changed=${DOCS_CHANGED}"
+case "${CODE_CHANGED}" in
+    true|false) ;;
+    *) CODE_CHANGED=true ;;
+esac
+echo "gate scope: docs_changed=${DOCS_CHANGED} code_changed=${CODE_CHANGED}"
 write_docs_output "${DOCS_CHANGED}"
+write_code_output "${CODE_CHANGED}"
 
 # Fetch the PR head, most precise source first. When the API gave us
 # the run's head SHA, every fetched tip is validated against it, so a

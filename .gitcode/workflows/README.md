@@ -15,9 +15,9 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 
 | 检查 | job | 耗时 |
 |---|---|---|
-| 提交检查（commit_msg + commit_scope） | `code_check` | ~1 分钟 |
+| 提交检查（commit_msg + commit_scope） | `code_check` | ~1 分钟；镜像 job 会等待它通过 |
 | 文档构建（Sphinx，`-W` 严格模式） | `build_docs` | ~30 秒（仅 PR 触及 docs 时执行） |
-| 六个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium） | `build_*` | 每个约 5~15 分钟（视 sstate 缓存；冷缓存可达数小时） |
+| 六个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium） | `build_*` | 每个约 5~15 分钟；PR 只改 docs/.gitcode 时跳过 |
 | 结果标签（`ci_successful` / `ci_failed`） | `label_pr` | 全部 job 结束后 ~10 秒 |
 
 触发方式：PR open/update/reopen、PR 评论 `/retest`、页面手动 workflow_dispatch。
@@ -201,6 +201,10 @@ PR 可以通过改 `.gitcode/` 让自己变绿；如果只用工作区，门禁�
   `docs/**`、`scripts/requirements-doc.txt`、`build_docs.sh` 或 gate YAML 时
   输出 `docs_changed=true`，否则 `false`；docs job 的条件步骤据此跳过构建。
   API 失败或无 PR 上下文时输出缺省，文档构建保持开启（fail-open）。
+- **镜像构建开关**：同一份列表同时输出 `code_changed`；PR 只改 `docs/`、
+  `.gitcode/` 或 `scripts/requirements-doc.txt` 时为 `false`，镜像 job 的
+  Build 步骤据此跳过（checkout/checkout_pr 仍会执行）。API 失败时 fail-open，
+  照常构建镜像。
 - **API 抖动**：解析请求带 3 次重试；仍失败时，同仓 PR（
   `ATOMGIT_SOURCE_REPOSITORY_ID` 等于 `ATOMGIT_REPOSITORY_ID` 且 origin 有
   同名分支）回退到 origin 分支并打印未校验告警；fork PR 仍然 fail-closed。
@@ -315,6 +319,9 @@ fi
    aarch64/arm32/x86-64/riscv64）。
 2. 在 yml 里复制任一 `build_*` job，改名字和 `build_image.sh <arch> <name>` 参数。
    job 结构固定为三步：Checkout → Point the build at the PR → Build。
+   必须保留 `needs: code_check`、Point 步骤的 `id: pr` 和 Build 步骤的
+   `if: ${{ steps.pr.outputs.code_changed != 'false' }}`，否则新 job 不会
+   遵守“提交检查优先”和“纯 docs/.gitcode 跳过镜像”的规则。
 
 ### 临时停用某个构建
 
@@ -627,7 +634,17 @@ ag workflow run openeuler/yocto-meta-openeuler docs_publish.yml \
 `GATE_PR_FETCH_DEPTH=200` 只用于 code_check job；超过 200 个提交时会按 SHA
 补拉。
 
-### 15.2 CI 标签
+### 15.2 镜像 job 的依赖与跳过
+
+- 6 个 `build_*` job 都声明 `needs: code_check`：commit 检查失败时镜像 job
+  按平台默认语义跳过，不会浪费数小时构建。
+- 每个 build job 的 Point 步骤声明 `id: pr`，Build 步骤带
+  `if: ${{ steps.pr.outputs.code_changed != 'false' }}`。
+- `code_changed=false` 的条件：PR 变更文件全部位于 `docs/`、`.gitcode/`
+  或为 `scripts/requirements-doc.txt`。纯文档、纯门禁脚本修改都不会构建镜像。
+- 变更文件列表/step outputs 不可用时 fail-open：镜像照常构建。
+
+### 15.3 CI 标签
 
 `label_pr` job 在所有检查结束后运行（`needs` 全部 job + `if: always()`）：
 
