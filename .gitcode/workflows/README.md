@@ -702,3 +702,37 @@ GATE_PR_NUMBER=1 GATE_JOB_RESULTS=success \
 DOCS_PUSH_TOKEN="$(ag auth token)" \
   bash .gitcode/workflows/scripts/label_pr.sh
 ```
+
+## 16. CI 中的 QEMU 网络约定（slirp）
+
+CI 中的 QEMU 启动不走 `oebuild runqemu`：runner 本身已经是容器，oebuild
+会再嵌套一层 Docker，并且 oebuild 拒绝 root 用户。需要启动 QEMU 时，在构建
+容器内直接调用 poky 的 `runqemu`，并显式传入 `slirp`：
+
+```bash
+cd "$BUILD_DIR"
+. "$SRC_DIR/yocto-poky/oe-init-build-env" .
+runqemu qemu-aarch64 nographic slirp
+```
+
+约定：
+
+- 不创建 tap 网口，不挂载 `/dev/net/tun`，不需要 sudo 或 `NET_ADMIN`。
+  即使 CI 镜像的 jenkins 用户配置了免密 sudo，也不要为 QEMU 网络依赖它。
+- slirp 参数由机器配置
+  `meta-openeuler/conf/machine/include/qemu.inc` 的 `QB_SLIRP_OPT` 提供：
+  网段与 guest 静态网络对齐为 `192.168.7.0/24`，ssh 只转发到
+  `127.0.0.1:2222`。修改该配置后必须重新构建镜像，qemuboot.conf 才会更新。
+- ssh 只能从与 runqemu 相同的 network namespace 访问：
+  `ssh -p 2222 root@127.0.0.1`。端口被占用时 runqemu 会自动顺延并打印
+  `Port forward:` / `Port forward changed:`，测试脚本必须从日志读取实际
+  端口，不能硬编码 2222。
+- slirp 是 poky runqemu 的原生位置参数；oebuild runqemu 没有单独的
+  网络模式开关，直接把 `slirp` 透传即可（`oebuild runqemu nographic
+  slirp`）。CI 直接调用 runqemu 时同样使用 `slirp`。
+- 本次不新增冒烟作业；未来若在 `build_image.sh` 之后增加启动/ssh 步骤，
+  必须在该脚本删除临时 workspace 之前执行，并确保 CI 镜像包含
+  `ssh`/`scp` 客户端（openssh-clients）。
+- 本次 CI 不走 `bitbake -c testimage`。如果未来接入 OEQA testimage，需要
+  注意 qemurunner 只解析 `hostfwd=tcp::PORT-:22`，当前只绑
+  `127.0.0.1` 的配置需要额外适配。
