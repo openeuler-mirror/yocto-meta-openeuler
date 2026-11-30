@@ -52,6 +52,9 @@ if not hosts:
     warn("no API host in the runner context; skipping labels")
     sys.exit(0)
 
+print("label check: repo={} run={} results={}".format(
+    repo, run_id, ",".join(results)))
+
 
 def call(method, path, payload=None, tok=""):
     last = None
@@ -65,7 +68,7 @@ def call(method, path, payload=None, tok=""):
             req.add_header("Authorization", "Bearer {}".format(tok))
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:
-                return resp.status, resp.read(300).decode("utf-8", "replace")
+                return resp.status, resp.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
             last = (exc.code, exc.read(300).decode("utf-8", "replace"))
         except Exception as exc:
@@ -79,8 +82,11 @@ if not pr and run_id:
     if status == 200:
         try:
             pr = str(json.loads(body).get("pull_request_id") or "")
-        except ValueError:
+        except ValueError as exc:
+            warn("run record is not valid JSON: {}".format(exc))
             pr = ""
+        if pr:
+            print("resolved PR !{}".format(pr))
     else:
         warn("run record lookup failed: HTTP {} {}".format(status, body[:120]))
 
