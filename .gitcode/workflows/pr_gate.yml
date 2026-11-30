@@ -61,6 +61,10 @@ jobs:
     container:
       image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
     timeout-minutes: 60
+    # secondary PR-number source for the label job, in case code_check
+    # dies before its Point step
+    outputs:
+      pr: ${{ steps.pr.outputs.pr }}
     steps:
       - name: Associate run with PR
         uses: associate-pr-comment
@@ -88,11 +92,16 @@ jobs:
     container:
       image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
     timeout-minutes: 30
+    # the label job consumes this output in another pod; failed jobs
+    # still expose their outputs on this platform
+    outputs:
+      pr: ${{ steps.pr.outputs.pr }}
     steps:
       - name: Checkout source code
         uses: checkout
 
       - name: Point the gate at the PR
+        id: pr
         env:
           # keep enough PR history for the per-commit checks
           GATE_PR_FETCH_DEPTH: '200'
@@ -261,6 +270,10 @@ jobs:
     timeout-minutes: 10
     env:
       GATE_JOB_RESULTS: ${{ needs.build_docs.result }},${{ needs.code_check.result }},${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }}
+      # the PR number comes from the jobs that already resolved it;
+      # separate variables avoid relying on || in expressions
+      GATE_PR_NUMBER: ${{ needs.code_check.outputs.pr }}
+      GATE_PR_NUMBER_FALLBACK: ${{ needs.build_docs.outputs.pr }}
       # the runner token cannot write v5 labels; a personal token is
       # needed. GATE_LABEL_TOKEN is preferred, DOCS_PUSH_TOKEN is the
       # already provisioned fallback.

@@ -35,9 +35,9 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
     ├── pr_gate.yml                  # PR 门禁 workflow（9 个 job）
     ├── daily_build.yml              # 每日构建 workflow（见 §13）
     └── scripts/
-        ├── checkout_pr.sh          # 两棵检出树：脚本用默认分支，PR 代码进 worktree
+        ├── checkout_pr.sh          # 两棵检出树：脚本用默认分支，PR 代码进 worktree；输出 pr
         ├── check_commits.sh        # commit_msg（gitlint）+ commit_scope
-        ├── label_pr.sh             # 根据全部 job 结果打 ci_successful / ci_failed
+        ├── label_pr.sh             # 根据全部 job 结果打 ci_successful / ci_failed（PR 号来自 job outputs）
         ├── build_docs.sh           # 文档构建（切 jenkins 用户 + Sphinx）
         ├── build_image.sh          # 镜像构建（oebuild 全流程 + 三重判据）
         ├── daily_targets.py        # 目标选择（enabled + dispatch 子集）
@@ -125,6 +125,13 @@ workflow 里配置 volumes**。共享目录必须在 runner 环境侧由运维�
   OOM 静默杀掉（日志无 ERROR，平台稍后记失败）。
 - 平台提供只读的 run 记录（v8 API）和 PR 变更文件列表（v5 API），公开仓匿名
   可读。门禁用前者解析 PR，用后者决定是否构建文档（§4.1）。
+- job outputs（`jobs.<id>.outputs` + `needs.<id>.outputs.<name>`）可用，且
+  **失败 job 的 outputs 仍对 `needs` 消费方可见**（probe 实测）。label job
+  因此直接使用 `code_check`/`build_docs` 的 `pr` 输出，不再查 run 记录。
+  `ATOMGIT_EVENT_NAME` 可取 `MR`/`Note`/`Manual`/`Push`；`ATOMGIT_EVENT_PATH`
+  指向的 event.json 不存在（probe 实测）。
+- workflow 校验要求 `on.pull_request_target` 必须带 1–32 个 `branches`
+  （如 `branches: ['**']`）；缺失时整个 workflow 编译失败，run 没有 job。
 
 ### 3.5 本仓库的提交规范（gitlint 强制）
 
@@ -177,6 +184,10 @@ PR 可以通过改 `.gitcode/` 让自己变绿；如果只用工作区，门禁�
 4. 每次 fetch 成功后校验 `FETCH_HEAD` 与 `head.sha` 一致，避免 force push 或
    同名分支导致测错提交；不一致就继续下一个来源；
 5. 最后 `git worktree add --detach /tmp/gate-pr-code FETCH_HEAD`。
+6. 解析成功后把 PR 号写入 step output `pr`（`write_pr_output`）：label job 在
+   另一个 pod，读不到 `/tmp/gate-pr-meta.json`，通过 `needs.*.outputs.pr`
+   取用。分支守卫在解析之后、重置检出之前执行，被守卫拒绝的 PR 也能打
+   `ci_failed`。
 
 旧的“列 `state=open` 的 PR 并按分支名匹配”逻辑保留为兜底（run 记录不可用时）。
 它的局限是看不到已合并/已关闭的 PR、同名分支会歧义、open 列表有分页上限。
@@ -196,7 +207,8 @@ PR 可以通过改 `.gitcode/` 让自己变绿；如果只用工作区，门禁�
 - **分支守卫**：门禁只覆盖它所在的分支（从 `ATOMGIT_WORKFLOW_REF` 推导，
   `GATE_BRANCH` 可覆盖）。平台对任何 `pull_request_target` 事件都跑默认分支
   的 workflow，PR 目标分支不是该分支时（例如还没有 gate 的 LTS 分支），
-  脚本在改动任何文件之前以明确错误退出。
+  脚本先做只读的 PR 解析并输出 PR 号，再在重置检出之前以明确错误退出——
+  因此 label job 仍能把 `ci_failed` 打到 PR 上。
 - **文档构建开关**：解析出 PR 后用 `pulls/<n>/files` 取变更文件列表，命中
   `docs/**`、`scripts/requirements-doc.txt`、`build_docs.sh` 或 gate YAML 时
   输出 `docs_changed=true`，否则 `false`；docs job 的条件步骤据此跳过构建。
@@ -293,6 +305,8 @@ fi
 | `GATE_TARGET_BRANCH` | 可选 | 空（取 `ATOMGIT_BASE_REF`） | 缓存分支段（强制覆盖用） |
 | `GATE_PR_CODE_DIR` | 可选 | `/tmp/gate-pr-code` | PR worktree 路径 |
 | `GATE_PR_FETCH_DEPTH` | 可选 | `10` | PR 分支历史拉取深度 |
+| `GATE_PR_NUMBER` | workflow label env（`needs.code_check.outputs.pr`） | 空 | label job 的目标 PR；本地调试可手工指定 |
+| `GATE_PR_NUMBER_FALLBACK` | workflow label env（`needs.build_docs.outputs.pr`） | 空 | PR 号备用来源 |
 | `GATE_BB_THREADS` | 可选 | `8` | bitbake `BB_NUMBER_THREADS` / `PARALLEL_MAKE` 并行度（0 或非数字回退 8） |
 | `GATE_RESOURCE_DIAG` | 可选 | `0` | 设为 1 时输出 cpu/内存/磁盘/cgroup 诊断（默认关闭） |
 
@@ -360,6 +374,7 @@ yml 的 `pull_request_comment.comments` 列表加条目（如 `/retest-full`）�
 | `no open PR matches head <分支>` | 兜底路径（open PR 列表）没找到匹配 | 核对 head/base 分支与 `ATOMGIT_SOURCE_REPOSITORY_ID`；已合并/已关闭的 PR 不在该列表里 |
 | 构建在收尾阶段静默停止、无 ERROR | 并行度超过 cgroup 内存上限被 OOM | 确认 `GATE_BB_THREADS` 生效；`GATE_RESOURCE_DIAG=1` 可复现资源数据 |
 | `docs gate: docs_changed=false` 但 PR 确实改了 docs | 变更文件列表 API 异常，或路径不在触发集合 | 看前一行的 `could not list PR files`；临时去掉 `if` 条件复核 |
+| `PR event (...) carries no PR number from the gate jobs`（label job） | label job 没收到 job output（checkout 未执行或全部失败） | 看 code_check/build_docs 的 Point 步骤；PR 事件下这是 fail-closed |
 | `discovered PR=[]`（若见到） | 旧版脚本按 PR 号发现；现版本用 run 记录 | 升级到当前版本 checkout_pr.sh |
 
 ### 本地复现方法（改脚本后先本地跑，再上线）
@@ -401,13 +416,15 @@ ATOMGIT_HEAD_REF=test/gitcode-action ATOMGIT_BASE_REF=master \
 | 各镜像阶段 `dynamicBuild`/`buildTask` | `build_image.sh` + 各 `build_*` job（固定线程上限） |
 | `translateCompileToHost`（compile yaml 生成） | build_image.sh 的 python heredoc（§4.3 步骤 1） |
 | `cacheSrcDir = $shareDir/$branch/oebuild_workspace/src` | `CACHE_SRC_DIR` 同构推导（§4.5） |
-| 结果评论（comment 阶段） | `label_pr.sh`（`ci_successful` / `ci_failed` 标签；不再回评论） |
+| 结果评论（comment 阶段） | `label_pr.sh`（`ci_successful` / `ci_failed` 标签；PR 号来自 job outputs；不再回评论） |
 
 ## 10. 已知限制 / 待办
 
-- PR 定位依赖 run 记录和 PR 详情 API（带重试）；重试后仍不可用时退回 open
-  PR 列表，已合并/已关闭的 PR 在该路径下解析失败；同仓 PR 还可退回 origin
-  同名分支（§4.1）。
+- **checkout** 的 PR 定位依赖 run 记录和 PR 详情 API（带重试）；重试后仍不可用
+  时退回 open PR 列表，已合并/已关闭的 PR 在该路径下解析失败；同仓 PR 还可
+  退回 origin 同名分支（§4.1）。**label job 不再查 run 记录**，使用
+  `code_check`/`build_docs` 的 `pr` job output；PR 事件下拿不到 PR 号时
+  fail-closed。
 - fork PR 已支持（API 解析 + fork/merge-ref 拉取，见 §4.1）。残余限制：
   API 不可达或 token 失效时 fail-closed。
 - runner 忽略 `container.volumes`/`options` 的问题已向平台反馈；若平台修复，
@@ -447,6 +464,8 @@ git push <remote> <branch>:master
 #    - build_image 的 yaml 生成输出（build_in/cache_src_dir/bitbake_cmds/
 #      bb_threads）
 #    - 三重判据与 PASSED
+#    - label job: "event=MR pr=N" 与 "applied label ..."（不再出现
+#      run record lookup；PR 事件无 PR 号时应 exit 1）
 ```
 
 ## 12. 历史决策存档（为什么是这样）
@@ -458,6 +477,11 @@ git push <remote> <branch>:master
   我们用固定值，跨运行 sstate 命中率更高，是严格超集。
 - **worktree 而非整目录 clone**：省一次全量 clone；worktree 共享对象库且保留
   git 历史（os-release 需要）。
+- **label 用 job outputs**：不同 job 是不同 pod，读不到 `/tmp/gate-pr-meta.json`；
+  run record 曾是 label job 的单点。probe 证明失败 job 的 outputs 仍对
+  `needs` 可见，因此 label 直接用 `code_check`/`build_docs` 的 `pr`。
+- **分支守卫后置到解析之后**：保证被守卫拒绝的 PR 也能收到 `ci_failed`；
+  解析是只读的，不改变“不构建未覆盖分支”的语义。
 - **`env` 显式透传**：runuser 不继承环境（§4.2）。
 - **文档构建复制到 /tmp**：检出目录对 jenkins 只读。
 - **两棵检出树**：详见 §4.1。不用 `pull_request` 是因为那会让 PR 自带门禁定义。
@@ -485,8 +509,9 @@ git push <remote> <branch>:master
 
 - 单目标：`targets=ok3588`；多个用逗号：`targets=ok3588,visionfive2`。
 - 先不打扰 issue：`create_issue=false`。
-- 注意平台不支持从 CLI/API dispatch（`ag run` 只读），调试回路靠页面手动触发；
-  push 本身也不会重跑已存在的 workflow，只有新增 workflow 文件会触发一次编译。
+- `ag workflow run` 现在可用（2026-11-30 实测，`ag-cli v0.7.4`），页面手动
+  触发仍然可用；push 本身不会重跑已存在的 workflow，新增 workflow 文件会
+  触发一次编译。
 
 只接受 `refs/heads/master`：plan 阶段发现其它 ref 直接失败（YAML 本身也只从
 默认分支加载，这里防的是 dispatch 选了别的分支去 checkout）。
@@ -648,8 +673,16 @@ ag workflow run openeuler/yocto-meta-openeuler docs_publish.yml \
 
 `label_pr` job 在所有检查结束后运行（`needs` 全部 job + `if: always()`）：
 
-- 任一 job 为 `failure`/`cancelled` → `ci_failed`；全部为
-  `success`/`skipped` → `ci_successful`（docs job 跳过不算失败）。
+- PR 号来自 `code_check` 的 job output（`needs.code_check.outputs.pr`），
+  `build_docs` 的输出作为备用（`GATE_PR_NUMBER_FALLBACK`）；不再调用 v8
+  run record。`checkout_pr.sh` 把解析结果写入 `pr` step output，失败 job 的
+  outputs 仍对 `needs` 可见（probe 实测）。
+- 任一 job 为 `failure`/`cancelled`（平台也可能报 `error`）→ `ci_failed`；
+  全部为 `success`/`skipped` → `ci_successful`（docs job 跳过不算失败）。
+  `GATE_JOB_RESULTS` 为空时默认 `ci_failed`（PR 号已知的前提下）。
+- 无 PR 号时：`ATOMGIT_EVENT_NAME` 为 `Manual`/`Push` 直接跳过；PR 事件
+  （`MR`/`Note`）打 `::error::` 并让 label job 失败（fail-closed），避免
+  静默跳过留下旧标签。没有 PR 号时无法实际写标签。
 - 加目标标签前先删除相反标签，保证 PR 上最多只有一个结果标签。
 - 标签写入需要个人 token：优先 `GATE_LABEL_TOKEN`，未配置时回退
   `DOCS_PUSH_TOKEN`（已配置）；runner token 无法调用 v5 标签接口。
@@ -664,6 +697,7 @@ ag workflow run openeuler/yocto-meta-openeuler docs_publish.yml \
 ```bash
 ATOMGIT_REPOSITORY=ComputingActionTest/yocto-meta-openeuler \
 ATOMGIT_API_URL=https://api.atomgit.com \
+ATOMGIT_EVENT_NAME=MR \
 GATE_PR_NUMBER=1 GATE_JOB_RESULTS=success \
 DOCS_PUSH_TOKEN="$(ag auth token)" \
   bash .gitcode/workflows/scripts/label_pr.sh

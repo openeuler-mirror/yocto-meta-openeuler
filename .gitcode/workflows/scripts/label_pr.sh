@@ -1,11 +1,14 @@
 #!/bin/bash
 # Apply ci_successful / ci_failed to the pull request after every gate
-# job finished. The runner token cannot write PR labels through the v5
-# API, so a personal token is taken from GATE_LABEL_TOKEN, falling back
-# to DOCS_PUSH_TOKEN.
+# job finished. The PR number is resolved once by checkout_pr.sh in the
+# other jobs and reaches this job through job outputs; this job runs in
+# its own pod and cannot read /tmp/gate-pr-meta.json. The runner token
+# cannot write PR labels through the v5 API, so a personal token is
+# taken from GATE_LABEL_TOKEN, falling back to DOCS_PUSH_TOKEN.
 #
-# Labels are best effort: an API or permission failure is a warning,
-# not a gate failure; the build jobs already carry the result.
+# Labels are best effort for API/token failures, but a PR event with no
+# PR number fails closed: silently skipping would leave a stale label
+# on the pull request.
 
 set -euo pipefail
 
@@ -15,7 +18,6 @@ python3 - <<'PY'
 import json
 import os
 import sys
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,16 +27,17 @@ run_id = os.environ.get("ATOMGIT_RUN_ID", "")
 results = [item.strip() for item in
            os.environ.get("GATE_JOB_RESULTS", "").split(",") if item.strip()]
 token = os.environ.get("GATE_LABEL_TOKEN") or os.environ.get("DOCS_PUSH_TOKEN", "")
-pr = os.environ.get("GATE_PR_NUMBER", "")
+event = os.environ.get("ATOMGIT_EVENT_NAME", "")
+pr = os.environ.get("GATE_PR_NUMBER", "").strip()
+fallback_pr = os.environ.get("GATE_PR_NUMBER_FALLBACK", "").strip()
+if not pr:
+    pr = fallback_pr
 
 
 def warn(message):
     print("::warning::{}".format(message))
 
 
-if not results:
-    warn("no job results in the environment; skipping labels")
-    sys.exit(0)
 if not token:
     warn("GATE_LABEL_TOKEN/DOCS_PUSH_TOKEN is empty; skipping labels")
     sys.exit(0)
@@ -52,8 +55,31 @@ if not hosts:
     warn("no API host in the runner context; skipping labels")
     sys.exit(0)
 
-print("label check: repo={} run={} results={}".format(
-    repo, run_id, ",".join(results)))
+print("label check: repo={} run={} event={} pr={} results={}".format(
+    repo, run_id, event or "<none>", pr or "<none>",
+    ",".join(results) or "<none>"))
+
+# Manual dispatch (and a push) has no pull request by design. A PR
+# event must carry a number: without it the label cannot be applied,
+# and a silent skip would leave the previous result label in place.
+if not pr:
+    if event in ("Manual", "Push"):
+        print("no PR context (event={}); skipping labels".format(event))
+        sys.exit(0)
+    print("::error::PR event ({}) carries no PR number from the gate jobs;"
+          " failing closed instead of skipping labels"
+          .format(event or "<unknown>"))
+    sys.exit(1)
+
+if not results:
+    warn("no job results in the environment; defaulting to ci_failed")
+    failed = True
+else:
+    failed = any(result not in ("success", "skipped") for result in results)
+
+target = "ci_failed" if failed else "ci_successful"
+opposite = "ci_successful" if failed else "ci_failed"
+base = "/api/v5/repos/{}/pulls/{}/labels".format(repo, pr)
 
 
 def call(method, path, payload=None, tok=""):
@@ -75,29 +101,6 @@ def call(method, path, payload=None, tok=""):
             last = (-1, str(exc))
     return last or (-1, "no api host")
 
-
-if not pr and run_id:
-    status, body = call(
-        "GET", "/api/v8/repos/{}/actions/runs/{}".format(repo, run_id))
-    if status == 200:
-        try:
-            pr = str(json.loads(body).get("pull_request_id") or "")
-        except ValueError as exc:
-            warn("run record is not valid JSON: {}".format(exc))
-            pr = ""
-        if pr:
-            print("resolved PR !{}".format(pr))
-    else:
-        warn("run record lookup failed: HTTP {} {}".format(status, body[:120]))
-
-if not pr:
-    print("no PR context; skipping labels")
-    sys.exit(0)
-
-failed = any(result not in ("success", "skipped") for result in results)
-target = "ci_failed" if failed else "ci_successful"
-opposite = "ci_successful" if failed else "ci_failed"
-base = "/api/v5/repos/{}/pulls/{}/labels".format(repo, pr)
 
 status, body = call(
     "DELETE", "{}/{}".format(base, urllib.parse.quote(opposite)), tok=token)

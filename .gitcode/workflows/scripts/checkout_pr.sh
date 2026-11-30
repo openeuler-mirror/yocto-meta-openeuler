@@ -56,6 +56,14 @@ write_code_output() {
     fi
 }
 
+# The label job cannot see /tmp/gate-pr-meta.json (separate pod), so
+# the PR number is passed through a job output instead.
+write_pr_output() {
+    if [ -n "${ATOMGIT_OUTPUT:-}" ]; then
+        echo "pr=$1" >>"${ATOMGIT_OUTPUT}"
+    fi
+}
+
 echo "== runner context =="
 env | grep '^ATOMGIT' | grep -v '^ATOMGIT_TOKEN=' | sort || true
 echo "plugin checkout HEAD: $(git rev-parse HEAD 2>/dev/null || echo none)"
@@ -76,12 +84,14 @@ if [ -z "${HEAD_REF}" ]; then
             echo "::error::failing instead of building the base branch"
             write_docs_output true
             write_code_output true
+            write_pr_output ""
             exit 1
             ;;
     esac
     echo "no PR context (trigger=${TRIGGER_TYPE:-<none>}) - building this checkout"
     write_docs_output true
     write_code_output true
+    write_pr_output ""
     echo "== build HEAD =="
     git rev-parse HEAD
     git log --oneline -3
@@ -98,6 +108,7 @@ if [ "${HEAD_REF}" = "${BASE_REF}" ]; then
         echo "manual run with head equal to base (${HEAD_REF}) - building this checkout"
         write_docs_output true
         write_code_output true
+        write_pr_output ""
         echo "== build HEAD =="
         git rev-parse HEAD
         git log --oneline -3
@@ -108,41 +119,11 @@ fi
 
 echo "== PR detected: head branch ${HEAD_REF}, base ${BASE_REF} =="
 
-# 1. this gate covers exactly one branch: the one it lives on. The
-# runner executes the default-branch workflow for every
-# pull_request_target event, so a PR targeting a release branch that
-# never carried the gate (e.g. openEuler-24.03-LTS-Next) still lands
-# here - and resetting this checkout to that base would delete the
-# gate scripts the workflow references by relative path (observed
-# live as "build_docs.sh: No such file or directory"). Fail fast
-# with a clear reason instead; the build jobs then skip cleanly.
-# GATE_BRANCH overrides the derivation (which branch this workflow
-# came from), e.g. while testing a gate deployed on another branch.
-GATE_BRANCH="${GATE_BRANCH:-}"
-if [ -z "${GATE_BRANCH}" ]; then
-    case "${ATOMGIT_WORKFLOW_REF:-}" in
-        *@refs/heads/*) GATE_BRANCH="${ATOMGIT_WORKFLOW_REF##*@refs/heads/}" ;;
-        *) GATE_BRANCH="master" ;;
-    esac
-fi
-if [ "${BASE_REF}" != "${GATE_BRANCH}" ]; then
-    echo "::error::this gate lives on ${GATE_BRANCH} and only covers PRs targeting ${GATE_BRANCH}."
-    echo "::error::this PR targets ${BASE_REF}, which has no GitCode gate of its own -"
-    echo "::error::failing instead of building a branch the gate was never written for."
-    exit 1
-fi
+# Resolve the PR first: this is a read-only API lookup, and the label
+# job needs the PR number even when the branch guard rejects the base.
+# The checkout is reset and the code fetched only after the guard.
 
-# 2. keep this checkout (the gate scripts) on the trusted base branch
-if git fetch --depth=1 origin "${BASE_REF}" 2>/dev/null \
-        && git checkout --force -B "${BASE_REF}" \
-               "refs/remotes/origin/${BASE_REF}" 2>/dev/null; then
-    echo "gate scripts: ${BASE_REF} @ $(git rev-parse HEAD)"
-else
-    echo "::warning::could not reset this checkout to ${BASE_REF};" \
-         "gate scripts stay at $(git rev-parse HEAD 2>/dev/null || echo unknown)"
-fi
-
-# 3. materialize the PR code into a git worktree
+# 2. materialize the PR code into a git worktree
 # the tip commit's tree already contains every commit's changes
 # (commits are snapshots), but fetch some history as well so the
 # git log diagnostics show the PR's commit chain; depth is
@@ -317,6 +298,44 @@ else
     PR_HEAD_REPO="${PR_REST#*$'\t'}"
     echo "resolved PR !${PR_NUM}" \
          "(head repo: ${PR_HEAD_REPO:-unknown}, sha: ${PR_SHA:-unknown})"
+fi
+
+# The label job runs in another pod and cannot read the meta file;
+# hand it the PR number through a job output (outputs of failed jobs
+# are still visible to needs consumers on this platform).
+write_pr_output "${PR_NUM}"
+
+# 3. this gate covers exactly one branch: the one it lives on. The
+# runner executes the default-branch workflow for every
+# pull_request_target event, so a PR targeting a release branch that
+# never carried the gate (e.g. openEuler-24.03-LTS-Next) still lands
+# here. The resolution above is read-only, so the label job receives
+# the PR number and reports this rejection as ci_failed instead of
+# silently skipping the label.
+# GATE_BRANCH overrides the derivation (which branch this workflow
+# came from), e.g. while testing a gate deployed on another branch.
+GATE_BRANCH="${GATE_BRANCH:-}"
+if [ -z "${GATE_BRANCH}" ]; then
+    case "${ATOMGIT_WORKFLOW_REF:-}" in
+        *@refs/heads/*) GATE_BRANCH="${ATOMGIT_WORKFLOW_REF##*@refs/heads/}" ;;
+        *) GATE_BRANCH="master" ;;
+    esac
+fi
+if [ "${BASE_REF}" != "${GATE_BRANCH}" ]; then
+    echo "::error::this gate lives on ${GATE_BRANCH} and only covers PRs targeting ${GATE_BRANCH}."
+    echo "::error::this PR targets ${BASE_REF}, which has no GitCode gate of its own -"
+    echo "::error::failing instead of building a branch the gate was never written for."
+    exit 1
+fi
+
+# 4. keep this checkout (the gate scripts) on the trusted base branch
+if git fetch --depth=1 origin "${BASE_REF}" 2>/dev/null \
+        && git checkout --force -B "${BASE_REF}" \
+               "refs/remotes/origin/${BASE_REF}" 2>/dev/null; then
+    echo "gate scripts: ${BASE_REF} @ $(git rev-parse HEAD)"
+else
+    echo "::warning::could not reset this checkout to ${BASE_REF};" \
+         "gate scripts stay at $(git rev-parse HEAD 2>/dev/null || echo unknown)"
 fi
 
 # Decide which optional jobs this PR needs: the docs job only for docs
