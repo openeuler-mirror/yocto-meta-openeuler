@@ -250,6 +250,45 @@ QEMU使用
    
    如能ping通，则说明openEuler Embedded可以访问互联网。
 
+.. _qemu_slirp_network:
+
+使用 slirp 用户态网络
+---------------------
+
+   如果没有 root/sudo 权限，或者 CI 环境不允许创建 tap 网口，可以使用 QEMU 的
+   用户态网络（slirp）。该方式不需要 ``/dev/net/tun``，也不需要特权，适合
+   ssh/scp 和 TCP/UDP 冒烟测试：
+
+   .. code-block:: console
+
+      $ qemu-system-aarch64 -M virt,gic-version=3 -m 1G -cpu cortex-a53 \
+         -nographic -smp 4 -kernel zImage \
+         -initrd openeuler-image-qemu-aarch64-*.rootfs.cpio.gz \
+         -append "root=/dev/ram0 rw console=ttyAMA0 net.ifnames=0" \
+         -device virtio-net-pci,netdev=net0 \
+         -netdev user,id=net0,net=192.168.7.0/24,host=192.168.7.1,dhcpstart=192.168.7.15,hostfwd=tcp:127.0.0.1:2222-:22
+
+   参数说明：
+
+   * ``net=192.168.7.0/24,host=192.168.7.1`` 与镜像静态网络配置
+     （``192.168.7.2/24``，网关 ``192.168.7.1``）保持一致，避免产生第二个
+     默认网关；
+   * ``dhcpstart=192.168.7.15`` 为静态地址 ``.2`` 留出空间；
+   * ``hostfwd=tcp:127.0.0.1:2222-:22`` 把 guest 的 ssh 转发到宿主机回环
+     地址，端口被占用时可自行替换为其他端口。
+
+   启动后从宿主机登录：
+
+   .. code-block:: console
+
+      $ ssh -p 2222 root@127.0.0.1
+
+   guest 内可以访问宿主机的 ``192.168.7.1``，也可以经用户态 NAT 访问外网
+   （TCP/UDP/DNS/ICMP）；但 slirp 不支持 L2/广播/组播，也不能接受除
+   hostfwd 之外的任意入站连接。使用 oebuild 时可通过
+   ``oebuild runqemu nographic slirp`` 直接启用该模式，详见
+   :ref:`command_index_runqemu`。
+
 5. 使能共享文件系统场景
 =======================
 
