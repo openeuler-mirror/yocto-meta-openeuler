@@ -20,7 +20,8 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 | 六个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium） | `build_*` | 每个约 5~15 分钟；PR 只改 docs/.gitcode 时跳过 |
 | 结果标签（`ci_successful` / `ci_failed`） | `label_pr` | 全部 job 结束后 ~10 秒 |
 
-触发方式：PR open/update/reopen、PR 评论 `/retest`、页面手动 workflow_dispatch。
+触发方式：PR open/update/reopen、PR 评论 `/retest`、页面手动 workflow_dispatch
+（PR 事件仅限 master 目标；其他分支仍由 Jenkins 覆盖）。
 结果展示在 PR 检查页（由 `associate-pr-comment` 插件关联，仅在 build_docs 的
 第一步调用一次即可）；全部检查结束后 `label_pr` 在 PR 上打 CI 结果标签。
 
@@ -113,11 +114,10 @@ workflow 里配置 volumes**。共享目录必须在 runner 环境侧由运维�
 - `ATOMGIT_RUN_ID`（= `atomgit.run_id` 上下文）每次运行唯一，用于构建目录命名。
 - pod 首次在某节点运行时要拉 20GB 镜像，Pending 可达几十分钟，属正常。
 - workflow 文件本身取自 **master**（`ATOMGIT_WORKFLOW_REF=...@refs/heads/master`），
-  PR 分支上的 workflow 改动不会生效，必须先合入 master。注意：平台对**任何**
-  `pull_request_target` 事件都跑默认分支的 workflow——即使 PR 的目标分支不是
-  master（例：#3122 目标 `openEuler-24.03-LTS-Next`，该分支没有 gate，master 的
-  gate 照样被触发）。checkout_pr.sh 因此带分支守卫：目标分支不是 gate 所在分支
-  时带明确报错快速失败，不做任何构建。
+  PR 分支上的 workflow 改动不会生效，必须先合入 master。`pull_request_target`
+  和 `pull_request_comment` 都限定 `branches: master`，非 master 目标不触发；
+  LTS 等分支仍由 Jenkins 覆盖。分支守卫保留作为兜底：平台过滤失效或手工触发
+  时，目标分支不是 gate 所在分支仍会带明确报错快速失败。
 - 并发配置：`concurrency QUEUE` + 按 `mr_id` 抢占（yml 顶部）。
 - 构建容器里 `nproc` 可能大于 runner 的实际 CPU 配额；bitbake 默认按 `nproc`
   调度，会超配内存。`build_image.sh` 用 `BB_NUMBER_THREADS`/`PARALLEL_MAKE`
@@ -204,11 +204,9 @@ PR 可以通过改 `.gitcode/` 让自己变绿；如果只用工作区，门禁�
   处理（run 记录/PR 列表按 head+base+source 匹配，fetch 链落在 PR head）。
 - **fail-closed**：PR 上下文确认后，解析或 fetch 失败一律 `exit 1`，不静默
   回退默认分支（否则会“测错代码却报绿”）。
-- **分支守卫**：门禁只覆盖它所在的分支（从 `ATOMGIT_WORKFLOW_REF` 推导，
-  `GATE_BRANCH` 可覆盖）。平台对任何 `pull_request_target` 事件都跑默认分支
-  的 workflow，PR 目标分支不是该分支时（例如还没有 gate 的 LTS 分支），
-  脚本先做只读的 PR 解析并输出 PR 号，再在重置检出之前以明确错误退出——
-  因此 label job 仍能把 `ci_failed` 打到 PR 上。
+- **分支守卫**：workflow 已限定 master；守卫保留作为平台过滤失效/手工触发的
+  兜底。若仍收到非 master base 的事件，脚本先做只读的 PR 解析并输出 PR 号，
+  再在重置检出之前以明确错误退出——此时 label job 会把 `ci_failed` 打到 PR 上。
 - **文档构建开关**：解析出 PR 后用 `pulls/<n>/files` 取变更文件列表，命中
   `docs/**`、`scripts/requirements-doc.txt`、`build_docs.sh` 或 gate YAML 时
   输出 `docs_changed=true`，否则 `false`；docs job 的条件步骤据此跳过构建。
@@ -369,7 +367,7 @@ yml 的 `pull_request_comment.comments` 列表加条目（如 `/retest-full`）�
 | 构建"成功"但什么都没干（PASSED 秒回） | oebuild exit-0 假阳性 | 三重判据（§6）就是防这个；若复现说明判据被削弱了 |
 | job 长时间 Pending | 节点首次拉 20GB 镜像 | 等待；同一节点后续秒起 |
 | `/retest` 无反应 | 并发 QUEUE 排队/抢占 | 看流水线页面的队列状态 |
-| `bash: .gitcode/workflows/scripts/<脚本>: No such file or directory`（exit 127） | PR 目标分支不是 master：checkout_pr.sh 曾把检出重置到该分支，而该分支没有 gate 脚本 | 现版本带分支守卫会以“this gate lives on master”快速失败；目标分支需要 gate 时，把 gate 提交链 cherry-pick 到该分支 |
+| `bash: .gitcode/workflows/scripts/<脚本>: No such file or directory`（exit 127） | 旧版脚本把检出重置到没有 gate 的分支 | 现版本 workflow 限定 master，并由守卫快速失败；其他分支由 Jenkins 覆盖 |
 | `run record lookup failed` / `PR detail ... unavailable` | run 记录或 PR 详情 API 不可用 | 看匿名/token 的 HTTP 错误；脚本会继续走 open PR 列表兜底 |
 | `no open PR matches head <分支>` | 兜底路径（open PR 列表）没找到匹配 | 核对 head/base 分支与 `ATOMGIT_SOURCE_REPOSITORY_ID`；已合并/已关闭的 PR 不在该列表里 |
 | 构建在收尾阶段静默停止、无 ERROR | 并行度超过 cgroup 内存上限被 OOM | 确认 `GATE_BB_THREADS` 生效；`GATE_RESOURCE_DIAG=1` 可复现资源数据 |
