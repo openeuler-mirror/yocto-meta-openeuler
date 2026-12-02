@@ -69,6 +69,13 @@ workflows承载着整个openEuler Embedded基础设施相关的自动化控制�
 
 ## jenkinsfile_gate
 
+> **master 分支已切换**：master 的 PR 由 GitCode Actions 门禁
+> （`.gitcode/workflows/pr_gate.yml`）覆盖。本 Jenkinsfile 在
+> `giteeTargetBranch == master` 时只运行一个 no-op 桩，不执行
+> clone/pre/code check/build，也不在 post 评论或打标签；其他分支保持
+> 原流程。恢复 master 时删除 stub stage、各 stage 的 `when` 守卫和
+> post 中的 master 判断。
+
 该脚本用于门禁的运行，其运行需要有外部条件触发，触发条件是在评论区输入"Hi"或者"/retest"即可触发，门禁的stage运行流程如下：
 
 - clone embedded-ci

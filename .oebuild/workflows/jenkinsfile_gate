@@ -1,13 +1,36 @@
 def BUILD_COM
 def IMAGE_DATE = ""
 
+// TEMPORARY: master PRs are gated by the GitCode Actions workflow now.
+// The Jenkins gate stays for the other branches; on master only the
+// no-op stub below runs, and post does not comment or label the PR.
+// Re-enable master by removing the stub, the `when` guards and the
+// master check in post.
 pipeline {
     agent { node "${node}" }
     environment {
         PATH = "/home/jenkins/.local/bin:${env.PATH}"
     }
     stages {
+        stage("master gate stub") {
+            when {
+                expression {
+                    return env.giteeTargetBranch == "master"
+                }
+            }
+            steps {
+                echo "Jenkins PR gate disabled on master; see the GitCode Actions gate."
+                script {
+                    currentBuild.description = "Jenkins PR gate disabled on master (GitCode Actions)"
+                }
+            }
+        }
         stage("init task"){
+            when {
+                expression {
+                    return env.giteeTargetBranch != "master"
+                }
+            }
             steps{
                 dir("${env.WORKSPACE}"){
                     stash(name: "scm")
@@ -39,6 +62,11 @@ pipeline {
             }
         }
         stage("pre") {
+            when {
+                expression {
+                    return env.giteeTargetBranch != "master"
+                }
+            }
             steps {
                 script{
                     node("${node}"){
@@ -73,6 +101,11 @@ pipeline {
             }
         }
         stage("code check"){
+            when {
+                expression {
+                    return env.giteeTargetBranch != "master"
+                }
+            }
             steps {
                 script{
                     node("${node}"){
@@ -150,7 +183,7 @@ pipeline {
         stage("build check"){
             when {
                 expression {
-                    return env.code_check_result != "failed"
+                    return env.giteeTargetBranch != "master" && env.code_check_result != "failed"
                 }
             }
             parallel {
@@ -382,8 +415,11 @@ pipeline {
     post {
         always {
             script{
-                node("${node}"){
-                    BUILD_COM.unstashRepo('/home/jenkins/agent', 'embedded-ci')
+                // master PRs are gated by GitCode Actions; do not post the
+                // Jenkins comment or labels for them
+                if (env.giteeTargetBranch != "master") {
+                    node("${node}"){
+                        BUILD_COM.unstashRepo('/home/jenkins/agent', 'embedded-ci')
                     dir('/home/jenkins/agent/embedded-ci'){
                         withCredentials([
                             string(credentialsId: "${giteeId}", variable: 'GITEETOKEN'),
@@ -408,6 +444,7 @@ pipeline {
                                 }
                         }
                     }
+                }
                 }
             }
         }
