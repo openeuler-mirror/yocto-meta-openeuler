@@ -73,6 +73,7 @@
 <li class="toctree-l5"><a class="reference internal" href="#qemu-enable-net">4. 使能网络场景</a><ul>
 <li class="toctree-l6"><a class="reference internal" href="#qemu-local-network">使能本地网络</a></li>
 <li class="toctree-l6"><a class="reference internal" href="#qemu-internet-nat">使能互联网</a></li>
+<li class="toctree-l6"><a class="reference internal" href="#slirp">使用 slirp 用户态网络</a></li>
 </ul>
 </li>
 <li class="toctree-l5"><a class="reference internal" href="#id7">5. 使能共享文件系统场景</a></li>
@@ -324,6 +325,40 @@ ip<span class="w"> </span>addr<span class="w"> </span>add<span class="w"> </span
 </pre></div>
 </div>
 <p>如能ping通，则说明openEuler Embedded可以访问互联网。</p>
+</div></blockquote>
+</section>
+<section id="slirp">
+<span id="qemu-slirp-network"></span><h3>使用 slirp 用户态网络<a class="headerlink" href="#slirp" title="Permalink to this heading"></a></h3>
+<blockquote>
+<div><p>如果没有 root/sudo 权限，或者 CI 环境不允许创建 tap 网口，可以使用 QEMU 的
+用户态网络（slirp）。该方式不需要 <code class="docutils literal notranslate"><span class="pre">/dev/net/tun</span></code>，也不需要特权，适合
+ssh/scp 和 TCP/UDP 冒烟测试：</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>qemu-system-aarch64<span class="w"> </span>-M<span class="w"> </span>virt,gic-version<span class="o">=</span><span class="m">3</span><span class="w"> </span>-m<span class="w"> </span>1G<span class="w"> </span>-cpu<span class="w"> </span>cortex-a53<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>-nographic<span class="w"> </span>-smp<span class="w"> </span><span class="m">4</span><span class="w"> </span>-kernel<span class="w"> </span>zImage<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>-initrd<span class="w"> </span>openeuler-image-qemu-aarch64-*.rootfs.cpio.gz<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>-append<span class="w"> </span><span class="s2">"root=/dev/ram0 rw console=ttyAMA0 net.ifnames=0"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>-device<span class="w"> </span>virtio-net-pci,netdev<span class="o">=</span>net0<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>-netdev<span class="w"> </span>user,id<span class="o">=</span>net0,net<span class="o">=</span><span class="m">192</span>.168.7.0/24,host<span class="o">=</span><span class="m">192</span>.168.7.1,dhcpstart<span class="o">=</span><span class="m">192</span>.168.7.15,hostfwd<span class="o">=</span>tcp:127.0.0.1:2222-:22
+</pre></div>
+</div>
+<p>参数说明：</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">net=192.168.7.0/24,host=192.168.7.1</span></code> 与镜像静态网络配置
+（<code class="docutils literal notranslate"><span class="pre">192.168.7.2/24</span></code>，网关 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code>）保持一致，避免产生第二个
+默认网关；</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dhcpstart=192.168.7.15</span></code> 为静态地址 <code class="docutils literal notranslate"><span class="pre">.2</span></code> 留出空间；</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hostfwd=tcp:127.0.0.1:2222-:22</span></code> 把 guest 的 ssh 转发到宿主机回环
+地址，端口被占用时可自行替换为其他端口。</p></li>
+</ul>
+<p>启动后从宿主机登录：</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>ssh<span class="w"> </span>-p<span class="w"> </span><span class="m">2222</span><span class="w"> </span>root@127.0.0.1
+</pre></div>
+</div>
+<p>guest 内可以访问宿主机的 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code>，也可以经用户态 NAT 访问外网
+（TCP/UDP/DNS/ICMP）；但 slirp 不支持 L2/广播/组播，也不能接受除
+hostfwd 之外的任意入站连接。使用 oebuild 时可通过
+<code class="docutils literal notranslate"><span class="pre">oebuild</span> <span class="pre">runqemu</span> <span class="pre">nographic</span> <span class="pre">slirp</span></code> 直接启用该模式，详见
+<a class="reference internal" href="../../../oebuild/userguide/command/runqemu.html#command-index-runqemu"><span class="std std-ref">qemu仿真命令-runqemu</span></a>。</p>
 </div></blockquote>
 </section>
 </section>

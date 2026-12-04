@@ -74,7 +74,16 @@
 <li class="toctree-l5"><a class="reference internal" href="bitbake.html">bitbake编译命令-bitbake</a></li>
 <li class="toctree-l5"><a class="reference internal" href="manifest.html">manifest管理命令-manifest</a></li>
 <li class="toctree-l5"><a class="reference internal" href="clear.html">清理命令-clear</a></li>
-<li class="toctree-l5 current"><a class="current reference internal" href="#">qemu仿真命令-runqemu</a></li>
+<li class="toctree-l5 current"><a class="current reference internal" href="#">qemu仿真命令-runqemu</a><ul>
+<li class="toctree-l6"><a class="reference internal" href="#id1">网络模式</a><ul>
+<li class="toctree-l7"><a class="reference internal" href="#tap">tap 模式（默认）</a></li>
+<li class="toctree-l7"><a class="reference internal" href="#slirp">slirp 模式</a></li>
+<li class="toctree-l7"><a class="reference internal" href="#ci-cd">CI/CD 中的使用约定</a></li>
+<li class="toctree-l7"><a class="reference internal" href="#id2">目录映射（tap 模式）</a></li>
+</ul>
+</li>
+</ul>
+</li>
 <li class="toctree-l5"><a class="reference internal" href="menv.html">环境管理命令–menv</a></li>
 <li class="toctree-l5"><a class="reference internal" href="mplugin.html">插件管理命令–mplugin</a></li>
 <li class="toctree-l5"><a class="reference internal" href="deploy-target.html">在线软件包部署 deploy-target</a></li>
@@ -132,26 +141,174 @@
 然而，鉴于 CPU 架构的差异，不同架构的 qemuboot 配置也各有千秋。openEuler 针对支持的四个架构提供了特定配置，这些配置文件位于”meta-openeuler/conf/machine”目录下，分别为 generic-x86-64.conf、qemu-aarch64.conf、qemu-arm.conf 和 qemu-riscv64.conf。每个文件中，”# qemuboot options”部分即为 qemuboot 的相关配置。用户可根据实际开发需求进行定制化修改，但请注意，每次修改后须重新进行构建。</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>oebuild runqemu仿真的命令完全和yocto-poky的runqemu完全一致，没有任何不同，因此如果想要详细了解runqemu的命令参数可以参考poky给出的官方文档有关qemu仿真的部分章节，另外，针对大部分的场景属于无图形化启动，因此如果要无图形化启动请添加nographic命令参数，如下：
-<cite>oebuild runqemu nographic</cite></p>
-</div>
-<p>runqemu的运行是在容器中进行的，但是为了和主机无缝衔接，因此关键文件和容器之间做了映射，如下图所示：</p>
-<img alt="../../../_images/docker-folder-map.png" src="../../../_images/docker-folder-map.png" />
-<p>从图中可以看出，容器和主机之间对四个目录或文件做了映射，现讲解各文件或目录的作用：</p>
+<p>oebuild runqemu 默认使用 tap 网络；在参数中追加 poky runqemu 原生的
+<code class="docutils literal notranslate"><span class="pre">slirp</span></code> 位置参数即可切换为 QEMU 用户态网络。除 <code class="docutils literal notranslate"><span class="pre">slirp</span></code> 外，其余
+参数与 poky runqemu 一致，详细参数可参考 poky 的 runqemu 文档。大部分
+场景属于无图形化启动，因此通常需要添加 <code class="docutils literal notranslate"><span class="pre">nographic</span></code> 参数：</p>
 <ul class="simple">
-<li><p>/dev/net/tun：容器启动必备参数，如果有网络相关的设置该文件不可少</p></li>
-<li><p>/etc/qemu-ifup：openEuler官方给出的qemu启动网卡配置文件</p></li>
-<li><p>/src：openEuler源码目录，因为runqemu是对poky的runqemu的外层包装，因此需要和bitbake一样来做环境初始化</p></li>
-<li><p>/build_dir：openEuler构建目录，runqemu需要运行在构建目录环境下</p></li>
+<li><p>默认 tap：<code class="docutils literal notranslate"><span class="pre">oebuild</span> <span class="pre">runqemu</span> <span class="pre">nographic</span></code></p></li>
+<li><p>slirp：<code class="docutils literal notranslate"><span class="pre">oebuild</span> <span class="pre">runqemu</span> <span class="pre">nographic</span> <span class="pre">slirp</span></code></p></li>
 </ul>
+</div>
+<section id="id1">
+<h2>网络模式<a class="headerlink" href="#id1" title="Permalink to this heading"></a></h2>
+<p>oebuild runqemu 支持两种网络模式：</p>
+<ul class="simple">
+<li><p><strong>tap（默认）</strong>：在宿主机创建 tap 网口，guest 获得固定地址，支持完整的
+二层能力和双向访问；需要宿主机提供 <code class="docutils literal notranslate"><span class="pre">/dev/net/tun</span></code> 和 <code class="docutils literal notranslate"><span class="pre">NET_ADMIN</span></code> 权限。</p></li>
+<li><p><strong>slirp</strong>：QEMU 用户态网络，完全在用户态完成转发，不需要创建 tap 网口，
+也不需要宿主机 sudo；适合 CI/CD、无 root 权限的开发者，以及只需要
+ssh/TCP 访问的冒烟测试。使用未修改的 oebuild 时，包装容器仍会带
+<code class="docutils literal notranslate"><span class="pre">NET_ADMIN</span></code> 并挂载 <code class="docutils literal notranslate"><span class="pre">/dev/net/tun</span></code>，但 runqemu 不会使用它们。</p></li>
+</ul>
+<table class="docutils align-default" id="id3">
+<caption><span class="caption-text">tap 与 slirp 对比</span><a class="headerlink" href="#id3" title="Permalink to this table"></a></caption>
+<colgroup>
+<col style="width: 22%" />
+<col style="width: 39%" />
+<col style="width: 39%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>能力</p></th>
+<th class="head"><p>tap（默认）</p></th>
+<th class="head"><p>slirp</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>宿主机权限</p></td>
+<td><p>需要 <code class="docutils literal notranslate"><span class="pre">/dev/net/tun</span></code>、<code class="docutils literal notranslate"><span class="pre">NET_ADMIN</span></code>，tap 配置通常需要 root/sudo</p></td>
+<td><p>不需要宿主机 sudo，不创建 tap；oebuild 容器仍带 <code class="docutils literal notranslate"><span class="pre">NET_ADMIN</span></code>
+和 <code class="docutils literal notranslate"><span class="pre">/dev/net/tun</span></code> 挂载</p></td>
+</tr>
+<tr class="row-odd"><td><p>guest 地址</p></td>
+<td><p>静态 <code class="docutils literal notranslate"><span class="pre">192.168.7.2/24</span></code>，网关 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code></p></td>
+<td><p>静态 <code class="docutils literal notranslate"><span class="pre">192.168.7.2/24</span></code> 加 DHCP 地址（默认从 <code class="docutils literal notranslate"><span class="pre">192.168.7.15</span></code> 开始），
+网关均为 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>宿主机访问 guest</p></td>
+<td><p>直接访问 <code class="docutils literal notranslate"><span class="pre">192.168.7.2</span></code>，端口不受限</p></td>
+<td><p>通过端口转发访问 <code class="docutils literal notranslate"><span class="pre">127.0.0.1:2222</span></code> （ssh），其他端口需额外 hostfwd</p></td>
+</tr>
+<tr class="row-odd"><td><p>guest 访问宿主机</p></td>
+<td><p>直接访问 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code></p></td>
+<td><p>访问 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code> （slirp 虚拟网关）</p></td>
+</tr>
+<tr class="row-even"><td><p>guest 访问外网</p></td>
+<td><p>需要宿主机配置转发/NAT</p></td>
+<td><p>由 QEMU 用户态 NAT 提供，TCP/UDP/DNS/ICMP 可用</p></td>
+</tr>
+<tr class="row-odd"><td><p>L2/组播/入站</p></td>
+<td><p>支持</p></td>
+<td><p>不支持 L2/广播/组播；除 hostfwd 外无任意入站</p></td>
+</tr>
+<tr class="row-even"><td><p>典型场景</p></td>
+<td><p>本地调试、K3s/macvlan、网络协议测试</p></td>
+<td><p>CI/CD 冒烟、ssh/scp、无 sudo 环境</p></td>
+</tr>
+</tbody>
+</table>
+<section id="tap">
+<h3>tap 模式（默认）<a class="headerlink" href="#tap" title="Permalink to this heading"></a></h3>
+<p>不追加 <code class="docutils literal notranslate"><span class="pre">slirp</span></code> 时保持原有行为。oebuild 启动的容器挂载
+<code class="docutils literal notranslate"><span class="pre">/dev/net/tun</span></code>、构建目录和源码目录，并添加 <code class="docutils literal notranslate"><span class="pre">NET_ADMIN</span></code> 能力；runqemu
+负责创建 tap 网口并完成 guest 网络配置。guest 默认使用 <code class="docutils literal notranslate"><span class="pre">192.168.7.2/24</span></code>、
+网关 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code>，宿主机可以直接 <code class="docutils literal notranslate"><span class="pre">ssh</span> <span class="pre">root&#64;192.168.7.2</span></code>。</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>在运行runqemu时为了使能网络，因此oebuild会检查/etc/qemu-ifup网卡脚本，整体的qemu镜像网络使能是参考openEuler给出的qemu运行指导文档来做的，因此如果不存在则会提示去创建该脚本，并且会给出相关的内容，需要注意的是该配置文件的操作需要root权限，并需要赋予普通用户可执行权限，并且启动的容器是以特权模式启动，即添加了–privileged参数</p>
+<p>tap 模式依赖宿主机允许创建 tun/tap 设备。CI/CD 环境通常不开放该权限，
+此时请使用下面的 slirp 模式。</p>
 </div>
-<p>命令的使用范例如下：</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">oebuild runqemu</span>
+</section>
+<section id="slirp">
+<h3>slirp 模式<a class="headerlink" href="#slirp" title="Permalink to this heading"></a></h3>
+<p>oebuild 没有新增网络模式参数，<code class="docutils literal notranslate"><span class="pre">slirp</span></code> 是 poky runqemu 的原生位置参数，
+会被原样透传：</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp"># </span>默认<span class="w"> </span>tap
+<span class="gp">$ </span>oebuild<span class="w"> </span>runqemu<span class="w"> </span>nographic
+
+<span class="gp"># </span>slirp：直接使用<span class="w"> </span>runqemu<span class="w"> </span>的<span class="w"> </span>slirp<span class="w"> </span>位置参数
+<span class="gp">$ </span>oebuild<span class="w"> </span>runqemu<span class="w"> </span>nographic<span class="w"> </span>slirp
 </pre></div>
 </div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>oebuild 启动的容器仍按 tap 模式准备：会挂载 /dev/net/tun 并添加
+NET_ADMIN 能力，但 runqemu 在 slirp 模式下不会创建 tap 网口，也不会
+调用 sudo。如果运行环境连容器级的 NET_ADMIN 或 /dev/net/tun 挂载
+都不允许，可以跳过 oebuild 包装器，在构建容器或 host 构建环境中直接
+执行 runqemu … slirp（见 CI/CD 一节）。</p>
+</div>
+<p>slirp 模式下 runqemu 不创建 tap 网口；oebuild 容器仍然使用
+<code class="docutils literal notranslate"><span class="pre">--network</span> <span class="pre">host</span></code>，因此端口转发在宿主机回环地址上可见。机器配置
+<code class="docutils literal notranslate"><span class="pre">meta-openeuler/conf/machine/include/qemu.inc</span></code> 中的 <code class="docutils literal notranslate"><span class="pre">QB_SLIRP_OPT</span></code> 提供
+以下参数：</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>-netdev user,id=net0,net=192.168.7.0/24,host=192.168.7.1,dhcpstart=192.168.7.15,hostfwd=tcp:127.0.0.1:2222-:22
+</pre></div>
+</div>
+<p>其中：</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">net=192.168.7.0/24,host=192.168.7.1</span></code> 与镜像的静态网络配置对齐，避免
+slirp 默认的 <code class="docutils literal notranslate"><span class="pre">10.0.2.0/24</span></code> 与 <code class="docutils literal notranslate"><span class="pre">192.168.7.2/.1</span></code> 形成两个默认网关；</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">dhcpstart=192.168.7.15</span></code> 给静态地址 <code class="docutils literal notranslate"><span class="pre">.2</span></code> 留出空间，DHCP 从 <code class="docutils literal notranslate"><span class="pre">.15</span></code>
+开始分配；</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">hostfwd=tcp:127.0.0.1:2222-:22</span></code> 只把 guest 的 22 端口转发到宿主机
+回环地址，不暴露到其他网卡。端口被占用时 runqemu 会自动顺延，并在日志中
+打印 <code class="docutils literal notranslate"><span class="pre">Port</span> <span class="pre">forward:</span></code> / <code class="docutils literal notranslate"><span class="pre">Port</span> <span class="pre">forward</span> <span class="pre">changed:</span></code>，请以日志中的实际端口
+为准。</p></li>
+</ul>
+<p>启动后：</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>ssh<span class="w"> </span>-p<span class="w"> </span><span class="m">2222</span><span class="w"> </span>root@127.0.0.1
+<span class="gp"># </span>guest<span class="w"> </span>内可以访问宿主机上的服务（如<span class="w"> </span>HTTP<span class="w"> </span>服务）
+<span class="gp">$ </span>curl<span class="w"> </span>http://192.168.7.1:18080/
+<span class="gp"># </span>也可以经用户态<span class="w"> </span>NAT<span class="w"> </span>访问外网（TCP/UDP/DNS/ICMP）
+<span class="gp">$ </span>ping<span class="w"> </span>-c<span class="w"> </span><span class="m">1</span><span class="w"> </span>www.openeuler.org
+<span class="gp">$ </span>curl<span class="w"> </span>http://www.openeuler.org/
+</pre></div>
+</div>
+<p>guest 中会同时看到 <code class="docutils literal notranslate"><span class="pre">192.168.7.2/24``（静态配置）和</span> <span class="pre">``192.168.7.15/24</span></code>
+（DHCP），两条默认路由都指向 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code>，这是预期行为。断言只有单一
+地址或单一默认路由的测试需要相应调整。</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>slirp 不支持 L2/广播/组播，也不能接受除 hostfwd 之外的任意入站连接。
+外部 TCP/UDP/DNS/ICMP 经用户态 NAT 可以访问（本仓库使用 QEMU 8.2 实测），
+但依赖二层能力的测试（如 K3s macvlan、网络协议一致性测试）仍需使用 tap
+或真机。若需要临时增加入站端口，可以在 <code class="docutils literal notranslate"><span class="pre">QB_SLIRP_OPT</span></code> 中追加 hostfwd，
+或通过 QEMU monitor 的 <code class="docutils literal notranslate"><span class="pre">hostfwd_add</span></code> 动态添加。</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><code class="docutils literal notranslate"><span class="pre">QB_SLIRP_OPT</span></code> 在镜像构建时写入 qemuboot.conf。修改机器配置后需要重新
+构建镜像；已有的旧镜像仍会使用 runqemu 内置的默认值（10.0.2.0/24），
+可能与镜像的静态 <code class="docutils literal notranslate"><span class="pre">192.168.7.2/24</span></code>、网关 <code class="docutils literal notranslate"><span class="pre">192.168.7.1</span></code> 形成双默认
+路由。</p>
+</div>
+</section>
+<section id="ci-cd">
+<h3>CI/CD 中的使用约定<a class="headerlink" href="#ci-cd" title="Permalink to this heading"></a></h3>
+<p>CI/CD 不通过 oebuild runqemu 启动 qemu，而是在构建容器内直接调用 poky 的
+runqemu，并显式传入 <code class="docutils literal notranslate"><span class="pre">slirp</span></code>：</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="nb">cd</span><span class="w"> </span><span class="s2">"</span><span class="nv">$BUILD_DIR</span><span class="s2">"</span>
+<span class="gp">$ </span>.<span class="w"> </span><span class="s2">"</span><span class="nv">$SRC_DIR</span><span class="s2">/yocto-poky/oe-init-build-env"</span><span class="w"> </span>.
+<span class="gp">$ </span>runqemu<span class="w"> </span>qemu-aarch64<span class="w"> </span>nographic<span class="w"> </span>slirp
+</pre></div>
+</div>
+<p>该方式不创建 tap 网口、不需要 <code class="docutils literal notranslate"><span class="pre">/dev/net/tun</span></code>、sudo 或 <code class="docutils literal notranslate"><span class="pre">NET_ADMIN</span></code>。
+ssh 只在本容器的 network namespace 内通过 <code class="docutils literal notranslate"><span class="pre">127.0.0.1</span></code> 访问；端口可能顺延，
+测试脚本应从 runqemu 日志读取实际端口，不要硬编码 2222。</p>
+</section>
+<section id="id2">
+<h3>目录映射（tap 模式）<a class="headerlink" href="#id2" title="Permalink to this heading"></a></h3>
+<p>tap 模式下容器与宿主机之间的关键目录/文件映射如下图所示（slirp 模式只保留
+构建目录和源码目录，不再挂载 <code class="docutils literal notranslate"><span class="pre">/dev/net/tun</span></code>）：</p>
+<img alt="../../../_images/docker-folder-map.png" src="../../../_images/docker-folder-map.png" />
+<p>命令的使用范例如下：</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">oebuild runqemu nographic</span>
+<span class="go">oebuild runqemu nographic slirp</span>
+</pre></div>
+</div>
+</section>
+</section>
 </section>
 
 
