@@ -24,7 +24,7 @@ oebuild升级yocto与容器很简单，只需要在oebuild工作目录下通过�
 .. code:: console
 
     docker_param:
-        image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container:latest
+        image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
         parameters: -itd --network host
         volumns:
         - /dev/net/tun:/dev/net/tun
