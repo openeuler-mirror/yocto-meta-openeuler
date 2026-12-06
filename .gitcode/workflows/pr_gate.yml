@@ -6,6 +6,9 @@
 #   1. Documentation build - Sphinx (build_docs)
 #   2. Image builds for each platform (build_*)
 
+# CI images track the :latest tags published under
+# hub.oepkgs.net/openeuler-embedded. The platform rejects image@sha256
+# references with "Parameter containers.image validate error".
 name: openeuler_embedded_PR_gate
 
 on:
@@ -61,7 +64,7 @@ jobs:
     name: Build docs
     runs-on: [self-hosted, embedded_master, x86, cpu=4]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/openeuler-ci-docs:latest
     timeout-minutes: 60
     # secondary PR-number source for the label job, in case code_check
     # dies before its Point step
@@ -92,7 +95,7 @@ jobs:
     name: Check commits
     runs-on: [self-hosted, embedded_master, x86, cpu=4]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/openeuler-ci-base:latest
     timeout-minutes: 30
     # the label job consumes this output in another pod; failed jobs
     # still expose their outputs on this platform
@@ -119,7 +122,7 @@ jobs:
     needs: code_check
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
     timeout-minutes: 360
     steps:
       - name: Checkout source code
@@ -142,7 +145,7 @@ jobs:
     needs: code_check
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
     timeout-minutes: 360
     steps:
       - name: Checkout source code
@@ -165,7 +168,7 @@ jobs:
     needs: code_check
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
     timeout-minutes: 360
     steps:
       - name: Checkout source code
@@ -188,7 +191,7 @@ jobs:
     needs: code_check
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
     timeout-minutes: 360
     steps:
       - name: Checkout source code
@@ -211,7 +214,7 @@ jobs:
     needs: code_check
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
     timeout-minutes: 360
     steps:
       - name: Checkout source code
@@ -234,7 +237,7 @@ jobs:
     needs: code_check
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
     timeout-minutes: 360
     steps:
       - name: Checkout source code
@@ -268,7 +271,7 @@ jobs:
     if: always()
     runs-on: [self-hosted, embedded_master, x86, cpu=4]
     container:
-      image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest
+      image: hub.oepkgs.net/openeuler-embedded/openeuler-ci-base:latest
     timeout-minutes: 10
     env:
       GATE_JOB_RESULTS: ${{ needs.build_docs.result }},${{ needs.code_check.result }},${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }}
