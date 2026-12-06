@@ -48,11 +48,11 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 
 依赖的仓库外资产：
 
-- **CI 容器镜像** `swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest`
-  （~20GB）：openEuler 24.03 + oebuild（装在 `/home/jenkins/.local`）+ jenkins
-  用户（uid 1001，可免密 sudo）+ 文档工具链。构建自仓库
-  `.oebuild/dockerfile/openeuler-container/Dockerfile_CI`（调试期推送到
-  `openeuler-embedded-2` 测试镜像站；正式化后应推主站 `openeuler-embedded`）。
+- **CI 容器镜像**（Harbor `hub.oepkgs.net/openeuler-embedded`）：
+  - `master_gcc:latest`：PR gate 和 daily build 的镜像构建 job；
+  - `openeuler-ci-base:latest`：code_check、label、validate、report；
+  - `openeuler-ci-docs:latest`：docs build、docs publish。
+  平台拒绝 `image@sha256` 引用，workflow 使用 `:latest` 标签。
 - **共享缓存** `$GATE_SHARE_DIR`：源码、sstate 和下载目录，host 构建下读写共享
   （见 §4.5）。
 
@@ -112,7 +112,7 @@ workflow 里配置 volumes**。共享目录必须在 runner 环境侧由运维�
 - 每个 job 是独立的 k8s pod，7 个 job 并行、互相隔离（`/tmp` 不共享）。
 - 步骤脚本以 `bash -e` 执行；我们的脚本另设 `set -euo pipefail`。
 - `ATOMGIT_RUN_ID`（= `atomgit.run_id` 上下文）每次运行唯一，用于构建目录命名。
-- pod 首次在某节点运行时要拉 20GB 镜像，Pending 可达几十分钟，属正常。
+- pod 首次在某节点运行时要拉约 1GiB 的 master_gcc 镜像（base/docs 更小），Pending 时间已明显降低。
 - workflow 文件本身取自 **master**（`ATOMGIT_WORKFLOW_REF=...@refs/heads/master`），
   PR 分支上的 workflow 改动不会生效，必须先合入 master。`pull_request_target`
   和 `pull_request_comment` 都限定 `branches: master`，非 master 目标不触发；
@@ -365,7 +365,7 @@ yml 的 `pull_request_comment.comments` 列表加条目（如 `/retest-full`）�
 | `detected dubious ownership in repository` | jenkins 读 root 属主的 git 仓库 | 确认 `git config --global --add safe.directory '*'` 在切换用户之后执行 |
 | `basehash value changed ... metadata is not deterministic`（os-release） | 构建期间代码仓的 HEAD 变了——os-release.bbappend 在每次 parse 时读 `repo.head.object.hexsha` | **构建期间绝不能 commit/改动被测仓库**（本地复现时踩过：构建中提交注释导致 25 个 reparse 错误） |
 | 构建"成功"但什么都没干（PASSED 秒回） | oebuild exit-0 假阳性 | 三重判据（§6）就是防这个；若复现说明判据被削弱了 |
-| job 长时间 Pending | 节点首次拉 20GB 镜像 | 等待；同一节点后续秒起 |
+| job 长时间 Pending | 节点首次拉约 1GiB 镜像 | 等待；同一节点后续秒起 |
 | `/retest` 无反应 | 并发 QUEUE 排队/抢占 | 看流水线页面的队列状态 |
 | `bash: .gitcode/workflows/scripts/<脚本>: No such file or directory`（exit 127） | 旧版脚本把检出重置到没有 gate 的分支 | 现版本 workflow 限定 master，并由守卫快速失败；其他分支由 Jenkins 覆盖 |
 | `run record lookup failed` / `PR detail ... unavailable` | run 记录或 PR 详情 API 不可用 | 看匿名/token 的 HTTP 错误；脚本会继续走 open PR 列表兜底 |
@@ -378,16 +378,16 @@ yml 的 `pull_request_comment.comments` 列表加条目（如 `/retest-full`）�
 ### 本地复现方法（改脚本后先本地跑，再上线）
 
 ```bash
-# docs 冒烟（在 CI 镜像里以 root 调用，模拟 runner）：
+# docs 冒烟（在 docs 镜像里以 root 调用，模拟 runner）：
 docker run --rm -u root --entrypoint bash \
   -v /path/to/yocto-meta-openeuler:/repo:ro \
-  swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest \
+  hub.oepkgs.net/openeuler-embedded/openeuler-ci-docs:latest \
   -c 'cd /repo && bash .gitcode/workflows/scripts/build_docs.sh'
 
 # 镜像构建冒烟（timeout 截断，看 init/检出/cache 路径是否正常）：
 docker run --rm -u root --entrypoint bash \
   -v /path/to/yocto-meta-openeuler:/repo:ro \
-  swr.cn-north-4.myhuaweicloud.com/openeuler-embedded-2/openeuler-ci:latest \
+  hub.oepkgs.net/openeuler-embedded/master_gcc:latest \
   -c 'cd /repo && timeout 40 bash .gitcode/workflows/scripts/build_image.sh aarch64 qemu-aarch64 2>&1 | head -20'
 
 # checkout_pr.sh 模拟（在任意克隆里运行；run 记录路径需要 run id，
@@ -433,7 +433,7 @@ ATOMGIT_HEAD_REF=test/gitcode-action ATOMGIT_BASE_REF=master \
 - CI 标签需要个人 token（`GATE_LABEL_TOKEN`，未配置时回退
   `DOCS_PUSH_TOKEN`）；runner token 无法写 v5 标签。标签失败只告警，不改变
   构建结果。仓库没有 `ci_failed` 标签时，平台在首次给 PR 加该标签时自动创建。
-- 正式化收尾：CI 镜像推主站 `openeuler-embedded`，workflow 镜像引用同步改。
+- CI 镜像已发布到 `hub.oepkgs.net/openeuler-embedded`，workflow 使用 `:latest` 标签。
 
 ## 11. 修改后的验证清单
 

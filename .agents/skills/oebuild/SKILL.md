@@ -42,7 +42,7 @@ oebuild 是一个基于 Python 的元工具，封装了 BitBake 并管理 openEu
 
 | 常量 | 值 |
 |---|---|
-| 默认容器镜像 | `swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container:latest` |
+| 默认容器镜像 | `hub.oepkgs.net/openeuler-embedded/master_gcc:latest` |
 | 容器源码挂载点 | `/usr1/openeuler/src` |
 | 容器构建挂载点 | `/home/openeuler/build` |
 | 容器用户 | `openeuler` |
@@ -73,9 +73,9 @@ oebuild --version
 构建容器必须可用：
 
 ```bash
-docker images | grep openeuler-container
+docker images | grep master_gcc
 # 如果缺失：
-docker pull swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container:latest
+docker pull hub.oepkgs.net/openeuler-embedded/master_gcc:latest
 ```
 
 ### 3. inotify 监视限制
@@ -264,7 +264,7 @@ repos:
   - yocto-poky
   - yocto-meta-openembedded
 docker_param:
-  image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container:latest
+  image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
   parameters: -itd --network host
   volumns:
     - /dev/net/tun:/dev/net/tun
@@ -409,7 +409,7 @@ source <workspace-root>/.venv/bin/activate
 
 ### Docker 容器无法启动
 
-确认镜像存在（镜像地址见本文开头常量表）：`docker images | grep openeuler-container`；
+确认镜像存在（镜像地址见本文开头常量表）：`docker images | grep master_gcc`；
 缺失时用 `oebuild update docker` 拉取，或按提示手动 `docker pull`。
 
 ### `Please do it in compile workspace which contain compile.yaml`
