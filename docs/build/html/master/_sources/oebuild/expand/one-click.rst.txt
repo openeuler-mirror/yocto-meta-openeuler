@@ -30,7 +30,7 @@ oebuild支持在oebuild工作目录下直接指定配置文件实现一键式构
      - yocto-meta-raspberrypi
      - yocto-meta-openeuler/meta-clang
     docker_param:
-     image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container:latest
+     image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
      parameters: -itd --network host
      volumns:
       - /dev/net/tun:/dev/net/tun

@@ -13,7 +13,7 @@ config：全局配置文件
 ::
 
     docker:
-        repo_url: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container
+        repo_url: hub.oepkgs.net/openeuler-embedded/master_gcc
         tag_map:
             openEuler-23.03: "23.03"
             master: latest
@@ -71,7 +71,7 @@ compile.yaml.sample：构建配置模板文件
 
     # docker_image specifies the container image when building in the container
     #
-    docker_image: swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container:latest
+    docker_image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
 
 
     # platform specifies the board at build time, if it is not 

@@ -54,7 +54,7 @@ bitbake编译命令-bitbake
 
         docker_param:
             image: 
-                swr.cn-north-4.myhuaweicloud.com/openeuler-embedded/openeuler-container:latest
+                hub.oepkgs.net/openeuler-embedded/master_gcc:latest
             parameters: -itd --network host
             volumes:
             - /dev/net/tun:/dev/net/tun

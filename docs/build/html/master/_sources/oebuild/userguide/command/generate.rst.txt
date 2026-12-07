@@ -73,7 +73,7 @@
     
     .. code-block:: console
         
-        oebuild generate -f systemd -f openeuler-qt
+        oebuild generate -p x86-64 -f systemd -f desktop/qt5
      
 
 -s: sstate-mirrors

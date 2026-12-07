@@ -24,7 +24,7 @@
    .. code-block:: console
 
       # 生成hieulerpi1构建配置文件，若需额外加入特性，见-f列表(oebuild generate -l)，下例启用必备的ros功能
-      oebuild generate -p hieulerpi1 -f openeuler-ros
+      oebuild generate -p hieulerpi1 -f robotics/ros2
 
       # 按提示进入构建目录，执行如下命令进入bitbake环境，进入构建交互终端
       oebuild bitbake
@@ -52,9 +52,9 @@
 
 .. note::
 
-   需要其他功能时，请在oebuild初始化时通过 ``-f features`` 添加对应的 feature。见-f列表(oebuild generate -l)
+   需要其他功能时，请在oebuild初始化时通过 ``-f <feature>`` 添加对应的 feature。见-f列表(oebuild generate -l)
 
-   若不使能-f openeuler-ros，将生成基础镜像，仅包含hieuler的BSP驱动，无ROS框架和demo
+   若不使能-f robotics/ros2，将生成基础镜像，仅包含hieuler的BSP驱动，无ROS框架和demo
 
 系统架构与在线升级
 ===========================
