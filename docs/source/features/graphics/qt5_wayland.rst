@@ -61,11 +61,11 @@ openEuler Embedded 图形栈主要组成包
 
     # 不需要wayfire组合器可按如下配置：
     # 树梅派构建例子：
-    $ oebuild generate -p raspberrypi4-64 -f systemd -f openeuler-qt -f opengl -f wayland -d ras-qt
+    $ oebuild generate -p raspberrypi4-64 -f systemd -f desktop/qt5 -f opengl -f wayland -d ras-qt
     # ok3568构建例子：
-    $ oebuild generate -p ok3568 -f systemd -f openeuler-qt -f opengl -f wayland -d ok3568-qt
+    $ oebuild generate -p ok3568 -f systemd -f desktop/qt5 -f opengl -f wayland -d ok3568-qt
     # ryd-3568构建例子：
-    $ oebuild generate -p ryd-3568 -f systemd -f openeuler-qt -f opengl -f wayland -d ryd-3568-qt
+    $ oebuild generate -p ryd-3568 -f systemd -f desktop/qt5 -f opengl -f wayland -d ryd-3568-qt
 
     # 进入交互构建终端
     $ oebuild bitbake

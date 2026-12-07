@@ -48,7 +48,7 @@ openEuler Embedded 支持ROS运行时相关组件的单独构建和镜像集成�
 
   .. code-block:: console
 
-    $ oebuild generate -p qemu-aarch64 -f openeuler-ros -d aarch64-qemu-ros
+    $ oebuild generate -p qemu-aarch64 -f robotics/ros2 -d aarch64-qemu-ros
     $ oebuild bitbake
     $ bitbake openeuler-image
 
@@ -57,7 +57,7 @@ openEuler Embedded 支持ROS运行时相关组件的单独构建和镜像集成�
 
   .. code-block:: console
 
-    $ oebuild generate -p raspberrypi4-64 -f openeuler-ros -d raspberrypi4-64-ros
+    $ oebuild generate -p raspberrypi4-64 -f robotics/ros2 -d raspberrypi4-64-ros
     $ oebuild bitbake
     $ bitbake openeuler-image
 
@@ -205,7 +205,7 @@ openEuler Embedded支持ROS2快速开发SDK，目前支持在主机或者oebuild
   .. code-block:: console
 
     # 以树莓派ROS2镜像为例
-    $ oebuild generate -p raspberrypi4-64 -f openeuler-ros -d raspberrypi4-64-ros
+    $ oebuild generate -p raspberrypi4-64 -f robotics/ros2 -d raspberrypi4-64-ros
     $ oebuild bitbake
     $ bitbake openeuler-image
     $ bitbake openeuler-image -c populate_sdk

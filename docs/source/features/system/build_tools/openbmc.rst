@@ -6,7 +6,7 @@ OpenBMC 镜像构建和使用
 构建OpenBMC镜像
 ====================================
 
-首先，在生成构建目录的时候，需要指定 `-f openeuler-obmc` 选项，这样才能在local.conf中包含构建OpenBMC镜像所需的配置。
+首先，在生成构建目录的时候，需要指定 `-f system/obmc` 选项，这样才能在local.conf中包含构建OpenBMC镜像所需的配置。
 
 当前仅支持QEMU平台，因此可以不需要指定 `-p` 参数。生成构建目录时，会自动选择 `qemu-aarch64` 作为构建目标。
 

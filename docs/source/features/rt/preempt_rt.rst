@@ -36,18 +36,18 @@ ____
       cd <directory>
       oebuild update
 
-2. 进入oebuild工作目录，创建对应的编译配置文件，软实时镜像需要添加 ``-f openeuler-rt``：
+2. 进入oebuild工作目录，创建对应的编译配置文件，软实时镜像需要添加 ``-f kernel/rt``：
 
    .. code-block:: shell
 
       # arm64
-      oebuild generate -p qemu-aarch64 -f openeuler-rt -d <build_arm64_rt>
+      oebuild generate -p qemu-aarch64 -f kernel/rt -d <build_arm64_rt>
 
       # RPI4
-      oebuild generate -p raspberrypi4-64 -f openeuler-rt -d <build_rpi_rt>
+      oebuild generate -p raspberrypi4-64 -f kernel/rt -d <build_rpi_rt>
 
       # x86
-      oebuild generate -p x86-64 -f openeuler-rt -d <build_x86_rt>
+      oebuild generate -p x86-64 -f kernel/rt -d <build_x86_rt>
 
    除了使用上述命令进行配置文件生成之外，还可以使用如下命令进入到菜单选择界面进行对应数据填写和选择，此菜单选项可以替代上述命令中的oebuild generate，选择保存之后继续执行上述命令中的bitbake及后续命令即可。
 

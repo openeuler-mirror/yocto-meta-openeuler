@@ -62,7 +62,7 @@ orangepi5硬件介绍
 
         cd /home/user/buildwork
         oebuild generate -p orangepi5 -d orangepi5
-        # 以上命令可追加-f参数，通过oebuild generate -l查看支持的配置，比如-f openeuler-rt开启软实时
+        # 以上命令可追加-f参数，通过oebuild generate -l查看支持的配置，比如-f kernel/rt开启软实时
 
 
 3. 镜像构建和部署
