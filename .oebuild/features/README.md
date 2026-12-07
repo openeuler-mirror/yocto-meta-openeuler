@@ -255,7 +255,7 @@ machines: [qemu-aarch64, phytium, raspberrypi4-64, x86-64]
 
 config:
   local_conf:
-    - 'DISTRO_FEATURES:append = " virtualization "'
+    - 'DISTRO_FEATURES:append = " virtualization containers "'
 
 # Define sub-features
 sub_feats:
@@ -425,10 +425,10 @@ now `oebuild generate --list` prints the features tree grouped by category
 │                                        raspberrypi4-64                                             │
 │  - mcs/mcs/jailhouse                     hi3093, kp920, ok3568, qemu-aarch64, raspberrypi4-64         │
 │  - mcs/mcs/xen                           kp920, phytium, qemu-aarch64                               │
-│  - mcs/mcs-rtos                         hi3093, hieulerpi1, kp920, ok3568, phytium, qemu-aarch64,  │
-│   - mcs/mcs-rtos/uniproton              hi3093, hieulerpi1, kp920, ok3568, phytium, qemu-aarch64,  │
+│  - mcs/rtos                            hi3093, hieulerpi1, kp920, ok3568, phytium, qemu-aarch64,  │
+│   - mcs/rtos/uniproton                 hi3093, hieulerpi1, kp920, ok3568, phytium, qemu-aarch64,  │
 │                                        raspberrypi4-64                                             │
-│   - mcs/mcs-rtos/zephyr                hi3093, hieulerpi1, kp920, ok3568, phytium, qemu-aarch64,  │
+│   - mcs/rtos/zephyr                    hi3093, hieulerpi1, kp920, ok3568, phytium, qemu-aarch64,  │
 │                                        raspberrypi4-64                                             │
 │ - mcs/micrun                             kp920, phytium, qemu-aarch64
 ```

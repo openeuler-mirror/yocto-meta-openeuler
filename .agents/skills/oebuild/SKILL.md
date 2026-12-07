@@ -154,7 +154,7 @@ oebuild update layer          # 依据 .oebuild/common.yaml 更新依赖 meta �
 oebuild generate
 
 # 直接生成
-oebuild generate -p qemu-aarch64 -f systemd -f openeuler-qt
+oebuild generate -p x86-64 -f systemd -f desktop/qt5
 
 # 新版实现（源码树已提示 generate 弃用）；若 `oebuild new -h` 报
 # invalid choice，说明所用 oebuild 版本较旧，继续用 generate
