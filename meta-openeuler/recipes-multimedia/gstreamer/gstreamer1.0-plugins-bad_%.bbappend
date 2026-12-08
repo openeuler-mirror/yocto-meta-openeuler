@@ -4,22 +4,16 @@ PV = "1.28.7"
 
 FILESEXTRAPATHS:append := "${THISDIR}/gstreamer1.0-plugins-bad/:"
 
-LIC_FILES_CHKSUM = "file://COPYING;md5=73a5855a8119deb017f5f13cf327095d"
+LIC_FILES_CHKSUM = "file://COPYING;md5=4fbd65380cdd255951079008b364516c"
 
 SRC_URI:prepend = " \
     file://gst-plugins-bad-${PV}.tar.xz \
 "
 
-# patches from openEuler
-SRC_URI:append = " \
-    file://Adapt-to-backwards-incompatible-change-in-GNU-Make-4.3.patch \
-    file://CVE-2021-3185.patch \
-    file://CVE-2023-40474.patch \
-    file://CVE-2023-40475.patch \
-    file://CVE-2023-40476.patch \
-    file://CVE-2023-44446.patch \
-    file://CVE-2023-37329.patch \
-    file://0001-meson-build-gir-even-when-cross-compiling-if-introsp.patch \
+# outdated patches from the base 1.20.5 recipe no longer apply to ${PV}
+SRC_URI:remove = " \
+    file://0003-ensure-valid-sentinals-for-gst_structure_get-etc.patch \
+    file://0004-opencv-resolve-missing-opencv-data-dir-in-yocto-buil.patch \
 "
 
 # unsupport for 1.16.2
@@ -46,7 +40,6 @@ PACKAGECONFIG[hls]             = "-Dhls=enabled -Dhls-crypto=nettle,-Dhls=disabl
 PACKAGECONFIG[gl]              = "-Dgl=enabled,-Dgl=disabled,"
 PACKAGECONFIG[kms]             = "-Dkms=enabled,-Dkms=disabled,libdrm"
 PACKAGECONFIG[libde265]        = "-Dlibde265=enabled,-Dlibde265=disabled,libde265"
-PACKAGECONFIG[libmms]          = "-Dlibmms=enabled,-Dlibmms=disabled,libmms"
 PACKAGECONFIG[libssh2]         = "-Dcurl-ssh2=enabled,-Dcurl-ssh2=disabled,libssh2"
 PACKAGECONFIG[lcms2]           = "-Dcolormanagement=enabled,-Dcolormanagement=disabled,lcms"
 PACKAGECONFIG[modplug]         = "-Dmodplug=enabled,-Dmodplug=disabled,libmodplug"
@@ -71,7 +64,6 @@ PACKAGECONFIG[srtp]            = "-Dsrtp=enabled,-Dsrtp=disabled,libsrtp"
 PACKAGECONFIG[tinyalsa]        = "-Dtinyalsa=enabled,-Dtinyalsa=disabled,tinyalsa"
 PACKAGECONFIG[ttml]            = "-Dttml=enabled,-Dttml=disabled,libxml2 pango cairo"
 PACKAGECONFIG[uvch264]         = "-Duvch264=enabled,-Duvch264=disabled,libusb1 libgudev"
-PACKAGECONFIG[vdpau]           = "-Dvdpau=enabled,-Dvdpau=disabled,libvdpau"
 PACKAGECONFIG[voaacenc]        = "-Dvoaacenc=enabled,-Dvoaacenc=disabled,vo-aacenc"
 PACKAGECONFIG[voamrwbenc]      = "-Dvoamrwbenc=enabled,-Dvoamrwbenc=disabled,vo-amrwbenc"
 PACKAGECONFIG[vulkan]          = "-Dvulkan=enabled,-Dvulkan=disabled,vulkan-loader"
@@ -108,15 +100,11 @@ EXTRA_OEMESON = " \
     -Dgme=disabled \
     -Dgsm=disabled \
     -Diqa=disabled \
-    -Dkate=disabled \
     -Dladspa=disabled \
     -Dlv2=disabled \
     -Dmpeg2enc=disabled \
     -Dmplex=disabled \
     -Dmusepack=disabled \
-    -Dnvdec=disabled \
-    -Dnvenc=disabled \
-    -Dofa=disabled \
     -Dopenexr=disabled \
     -Dopenni2=disabled \
     -Dopensles=disabled \
@@ -130,5 +118,4 @@ EXTRA_OEMESON = " \
     -Dwinscreencap=disabled \
     -Dwpe=disabled \
     -Dx265=disabled \
-    ${@bb.utils.contains("TUNE_FEATURES", "mx32", "-Dyadif=disabled", "", d)} \
 "
