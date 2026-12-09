@@ -3,10 +3,6 @@ MACHINE_FEATURES += "efi pci vc4graphics"
 MACHINEOVERRIDES =. "hi3093:march64le:"
 DEFAULTTUNE = "aarch64"
 
-require conf/multilib.conf
-# currently, don't support 32 bit libs
-MULTILIBS = ""
-
 # set IMAGETYPE and dtb
 KERNEL_IMAGETYPE = "zImage"
 # choose dtb file

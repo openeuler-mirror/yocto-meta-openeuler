@@ -1,7 +1,4 @@
 require conf/machine/include/arm/arch-armv8a.inc
-require conf/multilib.conf
-# currently, don't support 32 bit libs
-MULTILIBS = ""
 
 DEFAULTTUNE = "aarch64"
 

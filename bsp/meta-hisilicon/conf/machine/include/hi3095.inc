@@ -3,10 +3,6 @@ MACHINE_FEATURES += "efi pci vc4graphics"
 MACHINEOVERRIDES =. "hi3095:march64le:"
 DEFAULTTUNE = "aarch64"
 
-require conf/multilib.conf
-# currently, don't support 32 bit libs
-MULTILIBS = ""
-
 ROOTFS_PACKAGE_ARCH = "aarch64"
 
 # set IMAGETYPE and dtb
