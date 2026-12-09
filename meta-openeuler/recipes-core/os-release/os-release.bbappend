@@ -29,6 +29,14 @@ def get_oee_revision(d):
 # after yocto-meta-openeuler HEAD hexsha changed.
 OEE_REVISION := "${@get_oee_revision(d)}"
 
+# BUILD_ID defaults to DATETIME, which is excluded from the task hash:
+# every build changed the os-release output without changing the hash and
+# therefore created a new unihash and sstate object per build. Pin it to
+# SOURCE_DATE_EPOCH (set once per session from the yocto-meta-openeuler
+# commit in openeuler.bbclass) so the output only changes when the layer
+# changes.
+BUILD_ID = "${SOURCE_DATE_EPOCH}"
+
 OS_RELEASE_FIELDS:append = " BUILD_ID OEE_REVISION"
 
 # Ensure the git commands run every time bitbake is invoked.
