@@ -7,10 +7,8 @@ LIC_FILES_CHKSUM = "file://LICENSE;md5=42fa47330d4051cd219f7d99d023de3a"
 
 inherit oee-archive
 
-SRC_URI = "file://${BP}.tar.gz"
-SRC_URI[sha256sum] = "71316b55592f8d0c98924242c98dbfa6252153a8b6e7d89e57fe6923934d77d0"
-
-SRC_URI += "file://0001-only-apply-search-path-logic-to-relative-pathnames.patch"
+SRC_URI = "file://${BP}.tar.xz"
+SRC_URI[sha256sum] = "36bfa3928f9c323914c7c8317e8722cb22f41db69d7c9d4c24b4689fa955445d"
 
 EXTRA_OECONF = "--enable-shared"
 
