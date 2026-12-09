@@ -30,6 +30,24 @@ TOOLCHAIN:class-native = "gcc"
 # the final installation package comes from
 PKGDATA_VARS:append = " OPENEULER_LOCAL_NAME "
 
+# return the workspace shared hash equivalence server address when it
+# is reachable, else empty: the per-build auto server then works
+# local-only. A static pointer to a dead socket would abort the build
+# (the local server cannot connect its upstream).
+def openeuler_hashserv_upstream(d):
+    import os
+    import socket
+    path = os.path.join(d.getVar('OPENEULER_SP_DIR'), 'hashserve.sock')
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.settimeout(1)
+    try:
+        sock.connect(path)
+        return 'unix://' + path
+    except OSError:
+        return ''
+    finally:
+        sock.close()
+
 # for openeuler embedded it is no need to create DL_DIR, here we use
 # ${OPENEULER_DL_DIR} to represent download
 # directory for each software package. ${OPENEULER_SP_DIR}/openeuler
