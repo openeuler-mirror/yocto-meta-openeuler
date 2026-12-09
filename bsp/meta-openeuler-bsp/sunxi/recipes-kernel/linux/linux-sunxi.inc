@@ -29,6 +29,21 @@ DEPENDS += " dos2unix-native "
 
 OPENEULER_KERNEL_CONFIG = "file://config/${MACHINE}/defconfig"
 
+# Export the lichee build variables at recipe scope only. The kernel
+# build (e.g. the mali driver Makefile) reads them from the task
+# environment; exporting them in the machine conf would instead put
+# them in every task's environment and shift all native sstate hashes
+# for ok-a40i, polluting the shared cache with a parallel native set.
+export LOADADDR
+export KERNEL_SRC
+export LICHEE_BSP_DIR
+export BSP_TOP
+export LICHEE_OUT_DIR
+export LICHEE_IC
+export LICHEE_KERN_DIR
+export LICHEE_PLATFORM
+export LICHEE_MOD_DIR
+
 # set env in do_kernel_configme
 do_kernel_configme:prepend(){
     export BSP_TOP="${STAGING_KERNEL_DIR}/bsp/"
