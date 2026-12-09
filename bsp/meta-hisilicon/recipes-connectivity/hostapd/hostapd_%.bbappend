@@ -17,5 +17,8 @@ do_configure:append() {
 	sed -i "s/#CONFIG_OWE=y/CONFIG_OWE=y/g" .config
 	echo "CONFIG_SAE=y" >> .config
 	popd
+	# do_configure may rerun in an existing workdir: keep exactly one
+	# addition or the linker sees duplicate driver_nl80211_android symbols
+	sed -i "/driver_nl80211_android.o/d" ${S}/src/drivers/drivers.mak
 	echo "DRV_OBJS += ../src/drivers/driver_nl80211_android.o" >> ${S}/src/drivers/drivers.mak
 }
