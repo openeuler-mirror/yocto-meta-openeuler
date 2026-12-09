@@ -349,6 +349,28 @@ $SKILL/scripts/patch-audit.sh stale  <bbappend> <base-recipe>  # :remove 了基�
 
 ---
 
+## patchdir 与任务哈希稳定性
+
+补丁的 `patchdir` 参数**禁止展开出绝对构建路径**——它会进入 SRC_URI
+的哈希输入，使 do_fetch 及整条任务链按构建目录名分裂（CI 每 job
+workspace 名不同 → 每个 run 必 miss、sstate 无限增殖）。实测案例与
+完整根因目录见 sstate-cache-debug 技能。
+
+规则（语义等价的相对写法，解析基准已核实）：
+
+| 禁止 | 改为 | 依据 |
+| --- | --- | --- |
+| `patchdir=${S}/..` | `patchdir=..` | patch.bbclass：相对路径以 S 拼接 |
+| `patchdir=${WORKDIR}/X`（S 为默认值时） | `patchdir=../X` | 同上；S 有覆盖须逐个换算 |
+| `destsuffix=${WORKDIR}/${BP}/...` | `destsuffix=${BP}/...` | git fetcher 以 WORKDIR 拼接 |
+
+- 相对 `patchdir`（如 `src/import`）哈希稳定，是推荐写法；
+- 改动后必须 `bitbake <pkg>` 验证 do_patch 实际成功（补丁前缀层级
+  可能需要核对：`+++ b/<dir>/...` 的前缀决定应用基准）；
+- 审计：`rg -n 'patchdir=\$\{' -g '*.bb' -g '*.bbappend' -g '*.inc'`。
+
+---
+
 ## 提交前检查清单
 
 - [ ] 三来源 + 基础 recipe 补丁已全部枚举，无漏打/重复
@@ -363,6 +385,7 @@ $SKILL/scripts/patch-audit.sh stale  <bbappend> <base-recipe>  # :remove 了基�
 - [ ] Revert→重打补丁对的相对顺序已锁定（Revert 在前）
 - [ ] 架构条件已对齐 openEuler spec（`%ifnarch` 反向撤销的补丁已按需移除；无 `%ifnarch` 则全保留）
 - [ ] `SRC_URI` 运算符与顺序正确（`=+` 前置 / `+=` 后置），分组顺序符合预期
+- [ ] `patchdir`/`destsuffix` 无绝对构建路径展开（见"patchdir 与任务哈希稳定性"）
 - [ ] 需覆盖 src-openeuler 同名补丁者已放入本层 `files/`（FILESEXTRAPATHS shadow）
 - [ ] `do_patch` 无 `with fuzz`（`$SKILL/scripts/patch-audit.sh fuzz` exit 0）；offset 按第 6 步判定，良性可保留
 - [ ] 本层无死补丁（`$SKILL/scripts/patch-audit.sh dead` exit 0）

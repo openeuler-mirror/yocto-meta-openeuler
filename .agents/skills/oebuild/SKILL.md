@@ -224,6 +224,28 @@ oebuild bitbake openeuler-image-tiny --with-docker-image=my-image:tag
 3. 在容器内以完整配置的 OE 环境运行 `bitbake <target>`
 4. 容器内无需手动执行 `oe-init-build-env` 或激活 venv
 
+**Hash equivalence 自动集成（docker 模式）：**
+
+oebuild 在**所有进入容器跑 bitbake 的入口**（bitbake / bitbake-getvar /
+oe_pkgdata-util，统一在 InContainer.exec）自动拉起 per-workspace 的
+`bitbake-hashserv`（已运行则复用，死 socket 清理，常驻进程）：
+
+- socket 与 DB 在 `<workspace>/src/`（`hashserve.sock` / `hashserve.db`，
+  与 sstate-cache 同级）；socket 权限 0600（check_change_ugid 已把容器
+  用户 uid 对齐宿主，root 容器不受限）。
+- **配置是静态的**：openeuler.conf 里
+  `BB_HASHSERVE_UPSTREAM ??= "${@openeuler_hashserv_upstream(d)}"`
+  （函数在 openeuler.bbclass）解析期探测共享 socket，可达则让每构建的
+  auto 本地服务链到它，不可达返回空、回退本地等价——不注入 local.conf。
+- **链式是只读消费**：本地服务从共享服务拉取等价映射，本地新上报留在
+  本地；共享 DB 的积累靠受信构建直连
+  （`BB_HASHSERVE = "unix://<共享socket>"`）。
+- 服务启动失败非致命（warning）；host 模式（CI）不触发此逻辑。
+- 注意：复用已有构建目录时，local.conf 已含 "user added" 标记段会
+  导致 compile.yaml `local_conf` 新内容不被追加（oebuild 只在标记段
+  不存在时追加）；需先删除标记段及其后内容。
+- 原理与排查见 sstate-cache-debug 技能的 Hash Equivalence 章节。
+
 **容器卷挂载（来自 `compile.yaml`）：**
 
 ```
