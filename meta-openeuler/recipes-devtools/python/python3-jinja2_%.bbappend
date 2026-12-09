@@ -9,8 +9,11 @@ RDEPENDS:${PN}-ptest += " \
     python3-unittest-automake-output \
 "
 
+# patchdir is resolved relative to S; ".." (= WORKDIR) keeps the
+# expanded SRC_URI free of absolute build paths, which would otherwise
+# give every build directory its own task hashes and sstate objects
 SRC_URI:append = " \
-    file://0001-disallow-invalid-characters-in-keys-to-xmlattr-filte.patch;patchdir=${S}/.. \
-    file://backport-CVE-2024-56326.patch;patchdir=${S}/.. \
-    file://backport-CVE-2024-56201.patch;patchdir=${S}/.. \
+    file://0001-disallow-invalid-characters-in-keys-to-xmlattr-filte.patch;patchdir=.. \
+    file://backport-CVE-2024-56326.patch;patchdir=.. \
+    file://backport-CVE-2024-56201.patch;patchdir=.. \
 "

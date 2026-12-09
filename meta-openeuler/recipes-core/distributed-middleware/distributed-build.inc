@@ -30,38 +30,38 @@ is_clang:toolchain-clang = "true"
 SRC_URI = " \
         file://yocto-embedded-tools/dsoftbus/build_tools/gn-linux-x86-1717.tar.gz \
         file://distributed-build/${pkg-build}.tar.gz \
-        file://distributed-build/0001-feat-Adapt-to-Openeuler-python-export-lld.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0002-feat-Adapt-to-Openeuler-for-compilation.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0003-feat-Adapt-to-Openeuler-add-clang.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0004-feat-Adapt-to-Openeuler-add-include-file.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0005-feat-use-pyyaml-on-openeuler.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0006-feat-add-base-config.json-for-openeuler.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0007-feat-add-gn-files-to-use-packages-on-openeuler.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0008-feat-Adapt-to-openeuler.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0009-feat-add-common-subsystem-and-delete-useless-config.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0012-fix-rpm-build-fail-caused-by-wrong-useless-code.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0013-feature-use-llvm-tools-version-15-for-build.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0014-feat-delete-the-default-sqlite-deps.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0015-feat-and-hilog-gn-files.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0016-fix-use-llvm15-path-on-x86_64.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0017-feat-add-script-to-create-soft-link.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0020-feat-add-openssl-gn-file-and-soft-link.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0021-feat-change-config-json.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0022-add-build-gn-file-of-icu-jsoncpp-zlib.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0023-feat-for-embedded-comment-out-sysroot_hash.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0024-feat-for-embedded-add-linux_arm64-toolchain.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://distributed-build/0025-feat-for-embedded-fix-sysroot-path.patch;patchdir=${WORKDIR}/${pkg-build} \
+        file://distributed-build/0001-feat-Adapt-to-Openeuler-python-export-lld.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0002-feat-Adapt-to-Openeuler-for-compilation.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0003-feat-Adapt-to-Openeuler-add-clang.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0004-feat-Adapt-to-Openeuler-add-include-file.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0005-feat-use-pyyaml-on-openeuler.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0006-feat-add-base-config.json-for-openeuler.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0007-feat-add-gn-files-to-use-packages-on-openeuler.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0008-feat-Adapt-to-openeuler.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0009-feat-add-common-subsystem-and-delete-useless-config.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0012-fix-rpm-build-fail-caused-by-wrong-useless-code.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0013-feature-use-llvm-tools-version-15-for-build.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0014-feat-delete-the-default-sqlite-deps.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0015-feat-and-hilog-gn-files.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0016-fix-use-llvm15-path-on-x86_64.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0017-feat-add-script-to-create-soft-link.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0020-feat-add-openssl-gn-file-and-soft-link.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0021-feat-change-config-json.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0022-add-build-gn-file-of-icu-jsoncpp-zlib.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0023-feat-for-embedded-comment-out-sysroot_hash.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0024-feat-for-embedded-add-linux_arm64-toolchain.patch;patchdir=../${pkg-build} \
+        file://distributed-build/0025-feat-for-embedded-fix-sysroot-path.patch;patchdir=../${pkg-build} \
         file://distributed-build_lite/${pkg-build-lite}.tar.gz \
-        file://distributed-build_lite/0001-feat-Adapt-to-Openeuler-python.patch;patchdir=${WORKDIR}/${pkg-build-lite} \
-        file://distributed-build_lite/0002-feat-Adapt-to-Openeuler-productdefine.patch;patchdir=${WORKDIR}/${pkg-build-lite} \
-        file://distributed-build_lite/0003-feat-Adapt-to-Openeule-remove-useless-code.patch;patchdir=${WORKDIR}/${pkg-build-lite} \
-        file://distributed-build_lite/0004-feat-for-embedded-check-clang-path.patch;patchdir=${WORKDIR}/${pkg-build-lite} \
+        file://distributed-build_lite/0001-feat-Adapt-to-Openeuler-python.patch;patchdir=../${pkg-build-lite} \
+        file://distributed-build_lite/0002-feat-Adapt-to-Openeuler-productdefine.patch;patchdir=../${pkg-build-lite} \
+        file://distributed-build_lite/0003-feat-Adapt-to-Openeule-remove-useless-code.patch;patchdir=../${pkg-build-lite} \
+        file://distributed-build_lite/0004-feat-for-embedded-check-clang-path.patch;patchdir=../${pkg-build-lite} \
         "
 
 SRC_URI:append = " \
-        file://0001-feat-for-embedded-comment-out-unrecognized-options.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://0002-adapt-embedded-clang-llvm-17.0.6.patch;patchdir=${WORKDIR}/${pkg-build} \
-        file://0003-feat-for-embedded-fix-openssl-sysroot.patch;patchdir=${WORKDIR}/${pkg-build} \
+        file://0001-feat-for-embedded-comment-out-unrecognized-options.patch;patchdir=../${pkg-build} \
+        file://0002-adapt-embedded-clang-llvm-17.0.6.patch;patchdir=../${pkg-build} \
+        file://0003-feat-for-embedded-fix-openssl-sysroot.patch;patchdir=../${pkg-build} \
 "
 
 do_patch:append() {

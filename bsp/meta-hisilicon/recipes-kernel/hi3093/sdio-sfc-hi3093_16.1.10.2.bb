@@ -5,7 +5,7 @@ PREV_DEPEND += " log-hi3093 comm-hi3093 ksecurec hw-lock-hi3093 "
 require modules-hi3093.inc
 
 SRC_URI += " \
-        file://mpu_solution/src/patches/openEuler/emmc_sfc.patch;patchdir=${S}/../ \
+        file://mpu_solution/src/patches/openEuler/emmc_sfc.patch;patchdir=.. \
 "
 
 do_configure:prepend() {

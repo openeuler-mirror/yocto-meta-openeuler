@@ -11,14 +11,14 @@ OPENEULER_LOCAL_NAME = "notification_eventhandler"
 
 SRC_URI += " \
             file://${pkg-eventhandler}.tar.gz \
-            file://notification_eventhandler/0001-notification-eventhandler.patch;patchdir=${WORKDIR}/${pkg-eventhandler} \
-            file://notification_eventhandler/0002-feat-for-embedded-fix-eventhandler-compile-errors.patch;patchdir=${WORKDIR}/${pkg-eventhandler} \
+            file://notification_eventhandler/0001-notification-eventhandler.patch;patchdir=../${pkg-eventhandler} \
+            file://notification_eventhandler/0002-feat-for-embedded-fix-eventhandler-compile-errors.patch;patchdir=../${pkg-eventhandler} \
             file://notification_eventhandler/eventhandler.bundle.json \
             file://notification_eventhandler/eventhandler.BUILD.gn \
             "
 
 SRC_URI:append = " \
-        file://0002-feat-for-embedded-eventhandler-comment-out-cflags.patch;patchdir=${WORKDIR}/${pkg-eventhandler} \
+        file://0002-feat-for-embedded-eventhandler-comment-out-cflags.patch;patchdir=../${pkg-eventhandler} \
 "
 
 DEPENDS += "hilog c-utils"

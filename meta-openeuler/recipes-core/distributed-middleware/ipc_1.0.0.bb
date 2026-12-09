@@ -15,16 +15,16 @@ OPENEULER_LOCAL_NAME = "communication_ipc"
 
 SRC_URI += " \
             file://${pkg-ipc}.tar.gz \
-            file://communication_ipc/0001-remove-dependence-on-access-token-and-hitrace.patch;patchdir=${WORKDIR}/communication_ipc \
-            file://communication_ipc/0002-fix-build-error-from-header-include.patch;patchdir=${WORKDIR}/communication_ipc \
-            file://communication_ipc/0005-feat-for-embedded-fix-ipc-compile-error.patch;patchdir=${WORKDIR}/communication_ipc \
+            file://communication_ipc/0001-remove-dependence-on-access-token-and-hitrace.patch;patchdir=../communication_ipc \
+            file://communication_ipc/0002-fix-build-error-from-header-include.patch;patchdir=../communication_ipc \
+            file://communication_ipc/0005-feat-for-embedded-fix-ipc-compile-error.patch;patchdir=../communication_ipc \
             file://${pkg-dsoftbus}.tar.gz \
-            file://communication_ipc/0004-adapt-compilation-for-softbus_client.patch;patchdir=${WORKDIR}/${pkg-dsoftbus} \
-            file://communication_ipc/0006-feat-for-embedded-fix-dsoftbus-compile-errors.patch;patchdir=${WORKDIR}/${pkg-dsoftbus} \
+            file://communication_ipc/0004-adapt-compilation-for-softbus_client.patch;patchdir=../${pkg-dsoftbus} \
+            file://communication_ipc/0006-feat-for-embedded-fix-dsoftbus-compile-errors.patch;patchdir=../${pkg-dsoftbus} \
             file://${pkg-libcoap}.tar.gz \
             file://${pkg-mbedtls}.tar.gz \
             file://${pkg-sqlite}.tar.gz \
-            file://communication_ipc/0007-feat-for-embedded-fix-sqlite-stringop-warning.patch;patchdir=${WORKDIR}/${pkg-sqlite} \
+            file://communication_ipc/0007-feat-for-embedded-fix-sqlite-stringop-warning.patch;patchdir=../${pkg-sqlite} \
             file://communication_ipc/ipc.bundle.json \
             file://communication_ipc/ipc.BUILD.gn \
             file://communication_ipc/ipc_core.BUILD.gn \

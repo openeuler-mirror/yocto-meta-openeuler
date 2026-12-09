@@ -615,11 +615,14 @@ class GoModTool(object):
         src_uri_inc_file = os.path.join(self.workdir, 'src_uri.inc')
         # record the <name> after writting SRCREV_<name>, this is to avoid modules having the same basename resulting in same SRCREV_xxx
         srcrev_name_recorded = []
+        # keep destsuffix relative to WORKDIR: ${WORKDIR} in SRC_URI
+        # embeds the absolute build path into do_fetch hashes, giving
+        # every build directory its own sstate variants
         # pre styhead releases
-        # SRC_URI += "git://%s;name=%s;protocol=https;nobranch=1;destsuffix=${WORKDIR}/${BP}/src/import/vendor.fetch/%s"
+        # SRC_URI += "git://%s;name=%s;protocol=https;nobranch=1;destsuffix=${BP}/src/import/vendor.fetch/%s"
         template = """# [%s %s] git ls-remote %s %s
 SRCREV_%s = "%s"
-SRC_URI += "git://%s;name=%s;protocol=https;nobranch=1;destsuffix=${WORKDIR}/${BP}/src/import/vendor.fetch/%s"
+SRC_URI += "git://%s;name=%s;protocol=https;nobranch=1;destsuffix=${BP}/src/import/vendor.fetch/%s"
 
 """
         # We can't simply write SRC_URIs one by one in the order that go.mod specify them.

@@ -11,7 +11,7 @@ OPENEULER_LOCAL_NAME = "systemabilitymgr_samgr"
 
 SRC_URI += " \
             file://${pkg-samgr}.tar.gz \
-            file://systemabilitymgr_samgr/0001-adapt-compilation-for-samgr.patch;patchdir=${WORKDIR}/${pkg-samgr} \
+            file://systemabilitymgr_samgr/0001-adapt-compilation-for-samgr.patch;patchdir=../${pkg-samgr} \
             file://systemabilitymgr_samgr/bundle.json \
             file://systemabilitymgr_samgr/samgr_common.gn \
             file://systemabilitymgr_samgr/samgr_proxy.gn \

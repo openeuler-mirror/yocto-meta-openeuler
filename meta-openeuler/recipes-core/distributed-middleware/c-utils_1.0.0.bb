@@ -11,8 +11,8 @@ OPENEULER_LOCAL_NAME = "commonlibrary_c_utils"
 
 SRC_URI += " \
             file://${pkg-c-utils}.tar.gz \
-            file://commonlibrary_c_utils/0000-commonlibrary-c_utils.patch;patchdir=${WORKDIR}/${pkg-c-utils} \
-            file://commonlibrary_c_utils/0001-commonlibrary-c_utils-linux-ashmem.h.patch;patchdir=${WORKDIR}/${pkg-c-utils} \
+            file://commonlibrary_c_utils/0000-commonlibrary-c_utils.patch;patchdir=../${pkg-c-utils} \
+            file://commonlibrary_c_utils/0001-commonlibrary-c_utils-linux-ashmem.h.patch;patchdir=../${pkg-c-utils} \
             file://commonlibrary_c_utils/c_utils.bundle.json \
             file://commonlibrary_c_utils/c_utils.BUILD.gn \
             "

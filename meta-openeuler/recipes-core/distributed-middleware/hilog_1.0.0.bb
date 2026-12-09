@@ -11,12 +11,12 @@ pkg-hilog = "hiviewdfx_hilog-${openHarmony_release_version}"
 
 SRC_URI += " \
             file://${pkg-hilog}.tar.gz \
-            file://hiviewdfx_hilog/0001-init-and-adapt-to-openeuler.patch;patchdir=${WORKDIR}/${pkg-hilog} \
-            file://hiviewdfx_hilog/0002-fix-build-gn-files-config.patch;patchdir=${WORKDIR}/${pkg-hilog} \
-            file://hiviewdfx_hilog/0003-feat-set-priv-false.patch;patchdir=${WORKDIR}/${pkg-hilog} \
-            file://hiviewdfx_hilog/0004-close-private-print-in-hilog.cpp-file.patch;patchdir=${WORKDIR}/${pkg-hilog} \
-            file://hiviewdfx_hilog/0005-feat-for-embedded-comment-out-os_log.patch;patchdir=${WORKDIR}/${pkg-hilog} \
-            file://hiviewdfx_hilog/0006-feat-for-embedded-fix-unused-errors.patch;patchdir=${WORKDIR}/${pkg-hilog} \
+            file://hiviewdfx_hilog/0001-init-and-adapt-to-openeuler.patch;patchdir=../${pkg-hilog} \
+            file://hiviewdfx_hilog/0002-fix-build-gn-files-config.patch;patchdir=../${pkg-hilog} \
+            file://hiviewdfx_hilog/0003-feat-set-priv-false.patch;patchdir=../${pkg-hilog} \
+            file://hiviewdfx_hilog/0004-close-private-print-in-hilog.cpp-file.patch;patchdir=../${pkg-hilog} \
+            file://hiviewdfx_hilog/0005-feat-for-embedded-comment-out-os_log.patch;patchdir=../${pkg-hilog} \
+            file://hiviewdfx_hilog/0006-feat-for-embedded-fix-unused-errors.patch;patchdir=../${pkg-hilog} \
             "
 
 RDEPENDS:${PN} = "libboundscheck"

@@ -9,11 +9,11 @@ pkg-beget = "init"
 
 SRC_URI += " \
             file://${BPN}.tar.gz \
-            file://distributed-beget/0001-fixbug_fd_leak_for_init.patch;patchdir=${WORKDIR}/${pkg-beget} \
-            file://distributed-beget/0002-feat-for-embedded-fix-compile-errors.patch;patchdir=${WORKDIR}/${pkg-beget} \
-            file://distributed-beget/0003-feat-for-embedded-fix-sysroot-hilog-path.patch;patchdir=${WORKDIR}/${pkg-beget} \
-            file://distributed-beget/0004-refactor-using-the-reactor-framework.patch;patchdir=${WORKDIR}/${pkg-beget} \
-            file://distributed-beget/0005-feat-for-embedded-fix-compile-errors-after-refactor.patch;patchdir=${WORKDIR}/${pkg-beget} \
+            file://distributed-beget/0001-fixbug_fd_leak_for_init.patch;patchdir=../${pkg-beget} \
+            file://distributed-beget/0002-feat-for-embedded-fix-compile-errors.patch;patchdir=../${pkg-beget} \
+            file://distributed-beget/0003-feat-for-embedded-fix-sysroot-hilog-path.patch;patchdir=../${pkg-beget} \
+            file://distributed-beget/0004-refactor-using-the-reactor-framework.patch;patchdir=../${pkg-beget} \
+            file://distributed-beget/0005-feat-for-embedded-fix-compile-errors-after-refactor.patch;patchdir=../${pkg-beget} \
             file://distributed-beget/startup.bundle.json \
             file://distributed-beget/startup.BUILD.gn \
             "

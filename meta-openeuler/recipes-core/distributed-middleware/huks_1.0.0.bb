@@ -11,8 +11,8 @@ OPENEULER_LOCAL_NAME = "security_huks"
 
 SRC_URI += " \
             file://${pkg-huks}.tar.gz \
-            file://security_huks/0001-adapt-compilation-tailor-dependencies.patch;patchdir=${WORKDIR}/${pkg-huks} \
-            file://security_huks/0002-feat-for-embedded-fix-huks-compile-errors.patch;patchdir=${WORKDIR}/${pkg-huks} \
+            file://security_huks/0001-adapt-compilation-tailor-dependencies.patch;patchdir=../${pkg-huks} \
+            file://security_huks/0002-feat-for-embedded-fix-huks-compile-errors.patch;patchdir=../${pkg-huks} \
             file://security_huks/huks_service.xml \
             file://security_huks/huks.bundle.json \
             file://security_huks/huks.BUILD.gn \

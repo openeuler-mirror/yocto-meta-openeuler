@@ -11,8 +11,8 @@ OPENEULER_LOCAL_NAME = "systemabilitymgr_safwk"
 
 SRC_URI += " \
             file://${pkg-safwk}.tar.gz \
-            file://systemabilitymgr_safwk/0000-remove-dependency-on-hitrace-safwk.patch;patchdir=${WORKDIR}/safwk \
-            file://systemabilitymgr_safwk/0001-feat-for-embedded-fix-config_safwk-include_dirs.patch;patchdir=${WORKDIR}/safwk \
+            file://systemabilitymgr_safwk/0000-remove-dependency-on-hitrace-safwk.patch;patchdir=../safwk \
+            file://systemabilitymgr_safwk/0001-feat-for-embedded-fix-config_safwk-include_dirs.patch;patchdir=../safwk \
             file://systemabilitymgr_safwk/start_services.sh \
             file://systemabilitymgr_safwk/stop_services.sh \
             file://systemabilitymgr_safwk/safwk.bundle.json \
@@ -21,8 +21,8 @@ SRC_URI += " \
             "
 
 SRC_URI:append = " \
-        file://0003-feat-for-embedded-modify-language-in-start-script.patch;patchdir=${WORKDIR}/systemabilitymgr_safwk \
-        file://0005-feat-for-embedded-modify-binder-check-conditions.patch;patchdir=${WORKDIR}/systemabilitymgr_safwk \
+        file://0003-feat-for-embedded-modify-language-in-start-script.patch;patchdir=../systemabilitymgr_safwk \
+        file://0005-feat-for-embedded-modify-binder-check-conditions.patch;patchdir=../systemabilitymgr_safwk \
 "
 
 DEPENDS += "hilog c-utils distributed-beget eventhandler ipc samgr"

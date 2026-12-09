@@ -11,7 +11,7 @@ OPENEULER_LOCAL_NAME = "security_device_auth"
 
 SRC_URI += " \
             file://security_device_auth;unpack=true \
-            file://security_device_auth/0001-security_device_auth.patch;patchdir=${WORKDIR}/device_auth \
+            file://security_device_auth/0001-security_device_auth.patch;patchdir=../device_auth \
             file://security_device_auth/device_auth.bundle.json \
             file://security_device_auth/device_auth.BUILD.gn \
             "

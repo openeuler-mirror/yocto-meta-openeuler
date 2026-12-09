@@ -14,11 +14,11 @@ OPENEULER_REPO_NAMES += " communication_ipc"
 
 SRC_URI += " \
             file://${pkg-dsoftbus}.tar.gz;subdir=${pkg-dsoftbus} \
-            file://communication_dsoftbus/0001-remove-dependency-and-adapt-for-openeuler-dsoftbus.patch;patchdir=${WORKDIR}/${pkg-dsoftbus}/dsoftbus \
-            file://communication_dsoftbus/0002-increase-the-pthread-stack-size-of-x86-and-other-env-dsoftbus.patch;patchdir=${WORKDIR}/${pkg-dsoftbus}/dsoftbus \
-            file://communication_dsoftbus/0003-open-udp-stream-switch-dsoftbus.patch;patchdir=${WORKDIR}/${pkg-dsoftbus}/dsoftbus \
-            file://communication_ipc/0006-feat-for-embedded-fix-dsoftbus-compile-errors.patch;patchdir=${WORKDIR}/${pkg-dsoftbus}/dsoftbus \
-            file://communication_ipc/0007-feat-for-embedded-fix-sqlite-stringop-warning.patch;patchdir=${WORKDIR}/${pkg-sqlite} \
+            file://communication_dsoftbus/0001-remove-dependency-and-adapt-for-openeuler-dsoftbus.patch;patchdir=../${pkg-dsoftbus}/dsoftbus \
+            file://communication_dsoftbus/0002-increase-the-pthread-stack-size-of-x86-and-other-env-dsoftbus.patch;patchdir=../${pkg-dsoftbus}/dsoftbus \
+            file://communication_dsoftbus/0003-open-udp-stream-switch-dsoftbus.patch;patchdir=../${pkg-dsoftbus}/dsoftbus \
+            file://communication_ipc/0006-feat-for-embedded-fix-dsoftbus-compile-errors.patch;patchdir=../${pkg-dsoftbus}/dsoftbus \
+            file://communication_ipc/0007-feat-for-embedded-fix-sqlite-stringop-warning.patch;patchdir=../${pkg-sqlite} \
             file://communication_dsoftbus/softbus_server.xml \
             file://softbus_client_main.c \
             file://${pkg-libcoap}.tar.gz \
