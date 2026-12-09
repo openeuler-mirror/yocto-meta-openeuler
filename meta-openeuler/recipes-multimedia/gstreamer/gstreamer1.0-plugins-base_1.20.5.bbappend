@@ -12,10 +12,6 @@ SRC_URI:prepend = " \
     file://gst-plugins-base-${PV}.tar.xz \
 "
 
-# patches from openEuler
-SRC_URI:append = " \
-    file://0001-missing-plugins-Remove-the-mpegaudioversion-field.patch \
-"
 
 SRC_URI[sha256sum] = "ed6e5410f496d171818763af2265e7977154bc7f9b827e98acf8c5bed21dd5a7"
 
