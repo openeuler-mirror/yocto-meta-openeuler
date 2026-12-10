@@ -28,6 +28,19 @@
 
 set -u
 
+# the build jobs skip under the same guard, so a scheduled run
+# outside the upstream repository has no status files and must not
+# report (it would mark every target failed and open an issue)
+bash .gitcode/workflows/scripts/repo_guard.sh
+guard_rc=$?
+if [ "${guard_rc}" -eq 10 ]; then
+    echo "daily report: skipped by the repository guard"
+    exit 0
+elif [ "${guard_rc}" -ne 0 ]; then
+    echo "::error::daily report: repository guard failed (rc=${guard_rc})"
+    exit "${guard_rc}"
+fi
+
 RUN_REPO="${ATOMGIT_REPOSITORY:-}"
 REPO="${GATE_DAILY_ISSUE_REPO:-${RUN_REPO}}"
 # the runner exports ATOMGIT_RUN_ID; the workflow env mapping of

@@ -21,6 +21,17 @@ NAME="$1"
 ARCH="$2"
 SAMPLE="$3"
 
+# scheduled runs outside the upstream repository must stay silent
+bash .gitcode/workflows/scripts/repo_guard.sh
+guard_rc=$?
+if [ "${guard_rc}" -eq 10 ]; then
+    echo "daily build ${NAME}: skipped by the repository guard"
+    exit 0
+elif [ "${guard_rc}" -ne 0 ]; then
+    echo "::error::daily build ${NAME}: repository guard failed (rc=${guard_rc})"
+    exit "${guard_rc}"
+fi
+
 # the runner exports ATOMGIT_RUN_ID; GATE_RUN_ID from the workflow env
 # does not resolve atomgit.run_id on this platform
 RUN_ID="${ATOMGIT_RUN_ID:-${GATE_RUN_ID:-unknown}}"

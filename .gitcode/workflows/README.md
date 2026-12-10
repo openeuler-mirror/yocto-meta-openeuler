@@ -503,6 +503,10 @@ git push <remote> <branch>:master
 | `workflow_dispatch` + `inputs.targets` | 逗号分隔子集，留空 = 清单里所有 `enabled` 目标 |
 | `workflow_dispatch` + `inputs.create_issue` | 默认 `true`；调试时填 `false`，失败也不提 issue |
 
+**仓库守卫**：`schedule` 会在每个包含本文件的仓库（上游、测试仓、fork）各自
+注册并触发。生产定时任务只允许在上游 `openeuler/yocto-meta-openeuler` 执行；
+其他仓库的定时运行在脚本入口直接 no-op（见 §17），手动 dispatch 不受限。
+
 手动调试（平台页面 → Actions → `openeuler_embedded_daily_build` → Run workflow）：
 
 - 单目标：`targets=ok3588`；多个用逗号：`targets=ok3588,visionfive2`。
@@ -584,6 +588,9 @@ builds:
 `docs_publish.yml` 每天 22:00（Asia/Shanghai，与日构建同一时间窗）触发一次，
 先判断文档是否有变化，有变化才构建并覆盖 `gitee_pages` 分支；也可页面手动触发。
 文档发布设施每天自行同步 `gitee_pages`，本工作流不负责发布设施。
+
+**仓库守卫**：定时运行只在上游仓库执行；测试仓/fork 的定时触发在脚本入口
+直接跳过（§17），不会向自己的 `gitee_pages` 推送；手动 dispatch 仍可用于调试。
 
 ### 14.1 变化判定
 
@@ -734,3 +741,23 @@ runqemu qemu-aarch64 nographic slirp
 - 本次 CI 不走 `bitbake -c testimage`。如果未来接入 OEQA testimage，需要
   注意 qemurunner 只解析 `hostfwd=tcp::PORT-:22`，当前只绑
   `127.0.0.1` 的配置需要额外适配。
+
+## 17. 定时任务的仓库守卫（repo guard）
+
+`schedule` 是仓库级的：同一份 workflow YAML 一旦存在于某个仓库的默认分支，
+平台就会在该仓库注册并触发定时运行。上游上线后，测试仓和 fork 都会继续在
+22:00 触发，与上游的文档发布和日构建冲突（重复构建、重复 issue、共享缓存
+争用）。因此定时入口统一加仓库守卫：
+
+- 实现：`.gitcode/workflows/scripts/repo_guard.sh`。
+  - `ATOMGIT_REPOSITORY` 为空（本地调试）→ 放行（rc=0）。
+  - 等于 `GATE_UPSTREAM_REPO`（默认 `openeuler/yocto-meta-openeuler`）→ 放行。
+  - `ATOMGIT_EVENT_NAME=Manual`（`workflow_dispatch`）→ 放行。
+  - 其余（定时触发等）→ 打印原因并以 rc=10 返回，调用方 `exit 0`：
+    job 显示绿色、不构建、不推送、不提 issue。
+- 调用点：`daily_build.sh`、`report_daily.sh`（必须在期望目标计算之前，
+  否则缺失状态文件会被判为失败）和 `build_docs_publish.sh` 的入口。
+- `GATE_UPSTREAM_REPO` 在 `daily_build.yml` / `docs_publish.yml` 的 workflow
+  env 中显式声明（脚本内有同值默认），换仓/改名时改这一处。
+- 效果：上游上线后测试仓无需删除 workflow 或改动 schedule，定时运行自动
+  静默；需要调试时手动 dispatch 仍可在任意仓库执行。

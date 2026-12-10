@@ -14,6 +14,24 @@
 
 set -euo pipefail
 
+# scheduled runs outside the upstream repository must not push to
+# gitee_pages; manual dispatch stays available for debugging
+set +e
+bash .gitcode/workflows/scripts/repo_guard.sh
+guard_rc=$?
+set -e
+case "${guard_rc}" in
+    0) ;;
+    10)
+        echo "docs publish: skipped by the repository guard"
+        exit 0
+        ;;
+    *)
+        echo "::error::docs publish: repository guard failed (rc=${guard_rc})"
+        exit "${guard_rc}"
+        ;;
+esac
+
 echo "docs publish started as $(id -un)"
 export PATH="/home/jenkins/.local/bin:$PATH"
 
