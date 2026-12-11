@@ -14,10 +14,12 @@
 
 set -euo pipefail
 
+SCRIPT_PATH="$(readlink -f "$0")"
+
 # scheduled runs outside the upstream repository must not push to
 # gitee_pages; manual dispatch stays available for debugging
 set +e
-bash .gitcode/workflows/scripts/repo_guard.sh
+bash "$(dirname "${SCRIPT_PATH}")/repo_guard.sh"
 guard_rc=$?
 set -e
 case "${guard_rc}" in
@@ -35,7 +37,6 @@ esac
 echo "docs publish started as $(id -un)"
 export PATH="/home/jenkins/.local/bin:$PATH"
 
-SCRIPT_PATH="$(readlink -f "$0")"
 REPO_DIR="$(git rev-parse --show-toplevel)"
 
 # Steps run as root; the checkout must be writable by the jenkins user
@@ -54,6 +55,8 @@ if [ "$(id -un)" != "jenkins" ]; then
             ATOMGIT_REPOSITORYURL="${ATOMGIT_REPOSITORYURL:-}" \
             ATOMGIT_RUN_ID="${ATOMGIT_RUN_ID:-}" \
             ATOMGIT_REF="${ATOMGIT_REF:-}" \
+            ATOMGIT_EVENT_NAME="${ATOMGIT_EVENT_NAME:-}" \
+            GATE_UPSTREAM_REPO="${GATE_UPSTREAM_REPO:-}" \
             "PATH=${PATH}" \
         bash "$SCRIPT_PATH" "$@"
 fi

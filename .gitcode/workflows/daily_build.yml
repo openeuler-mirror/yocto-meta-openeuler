@@ -76,7 +76,21 @@ jobs:
         uses: checkout
       - name: Check the config against the build jobs
         run: |
+          set +e
+          bash .gitcode/workflows/scripts/repo_guard.sh
+          guard_rc=$?
           set -e
+          case "${guard_rc}" in
+            0) ;;
+            10)
+              echo "validate: skipped by the repository guard"
+              exit 0
+              ;;
+            *)
+              echo "::error::validate: repository guard failed (rc=${guard_rc})"
+              exit "${guard_rc}"
+              ;;
+          esac
           python3 .gitcode/workflows/scripts/daily_targets.py check-workflow
 
   build_kp920:
