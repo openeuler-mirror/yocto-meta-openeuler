@@ -110,6 +110,11 @@ def get_openeuler_epoch(d):
     import subprocess
     import time
 
+    # explicit override: pin the epoch for reproducible sstate output hashes
+    epoch = d.getVar("OPENEULER_SOURCE_DATE_EPOCH")
+    if epoch:
+        return int(epoch)
+
     # get the .git dir of yocto-meta-openeuler
     gitpath = d.getVar("LAYERDIR_openeuler")
     if gitpath is not None:
@@ -134,6 +139,29 @@ def get_openeuler_epoch(d):
         # Handle other exceptions
         bb.warn("An unexpected error occurred: %s" % str(e))
         return int(time.time())
+
+# Reproducible builds: the deployed SDE is the source revision epoch
+# (the yocto-meta-openeuler commit time, or OPENEULER_SOURCE_DATE_EPOCH
+# when set), not the mtime of the unpacked sources, so unpack/checkout
+# timestamps cannot change the task output hash.
+python create_source_date_epoch_stamp() {
+    epoch = d.getVar('SOURCE_DATE_EPOCH')
+    if not epoch or epoch == '0':
+        epoch = oe.reproducible.get_source_date_epoch(d, d.getVar('S'))
+    oe.reproducible.epochfile_write(int(epoch), d.getVar('SDE_FILE'), d)
+}
+
+# do_package hashes file timestamps clamped to SOURCE_DATE_EPOCH
+# (oe.sstatesig.OEOuthashBasic). Files older than the epoch keep their
+# own mtime, so mtimes inherited from reused sources or workdirs would
+# still change the output hash. Pin every installed file to the epoch
+# before packaging.
+openeuler_fix_package_mtimes() {
+    if [ -d "${D}" ] && [ -n "${SOURCE_DATE_EPOCH}" ] && [ "${SOURCE_DATE_EPOCH}" != "0" ]; then
+        find "${D}" -exec touch -h -d "@${SOURCE_DATE_EPOCH}" {} +
+    fi
+}
+do_package[prefuncs] += "openeuler_fix_package_mtimes"
 
 # src_uri_set is used to remove some URLs from SRC_URI through
 # OPENEULER_SRC_URI_REMOVE, because we don't want to download from
