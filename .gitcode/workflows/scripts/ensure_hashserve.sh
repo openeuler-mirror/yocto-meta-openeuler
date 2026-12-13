@@ -6,17 +6,16 @@
 # docker builds. Every job gets its own short socket in /tmp: the pod
 # dies with the job, and sharing one socket across jobs would break
 # every other build when the job that started the server exits. The
-# database lives on the shared cache next to sstate-cache
-# (hashserve.db), so equivalence mappings and sstate objects are
-# snapshotted and published together.
+# database lives next to sstate-cache under the isolated cache base
+# (oee_master), so the weekly purge clears mappings and objects
+# together.
 #
 # Usage: ensure_hashserve.sh <src_dir> <sock_tag> [db_dir]
 #
 # The database lives in db_dir (default: src_dir); CI passes the
-# isolated sstate base (oee_master) so the database travels with
-# sstate-cache. Prints the socket path on success; exit 1 (warning)
-# on failure, and callers fall back to the distro default
-# BB_HASHSERVE=auto.
+# isolated sstate base (oee_master) so one purge clears both. Prints
+# the socket path on success; exit 1 (warning) on failure, and callers
+# fall back to the distro default BB_HASHSERVE=auto.
 
 set -u
 

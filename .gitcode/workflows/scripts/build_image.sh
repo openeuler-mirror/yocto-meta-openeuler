@@ -9,9 +9,11 @@
 # Mirrors the Jenkins gate's buildTask/dynamicBuild: each run gets an
 # ephemeral oebuild workspace under /tmp, the PR checkout is linked in
 # as src/yocto-meta-openeuler, and the shared cache is passed as
-# cache_src_dir. For host builds oebuild repoints OPENEULER_SP_DIR at
-# cache_src_dir, so SSTATE_DIR and the download dir live in that shared
-# cache as well - it must be writable, not just readable.
+# cache_src_dir for downloads and layer checkouts. SSTATE_DIR is kept
+# apart from it under <share>/oee_master/sstate-cache, next to the
+# hash equivalence database, so the weekly regeneration can purge both
+# without touching the sources. Both locations must be writable, not
+# just readable.
 
 set -euo pipefail
 
@@ -97,11 +99,26 @@ if [ -n "${CACHE_SRC_DIR}" ] && [ ! -d "${CACHE_SRC_DIR}" ]; then
          "building without the cache (network clones, slower)"
 fi
 
+# sstate cache and hash equivalence database: one shared writable
+# location for the whole branch, isolated from the source cache so the
+# weekly purge (cache_regen.yml) clears it without re-downloading or
+# re-checking-out anything
+OEE_MASTER="${GATE_SHARE_DIR:+${GATE_SHARE_DIR}/oee_master}"
+GATE_SSTATE_DIR=""
+if [ -n "${OEE_MASTER}" ]; then
+    if mkdir -p "${OEE_MASTER}/sstate-cache" 2>/dev/null; then
+        GATE_SSTATE_DIR="${OEE_MASTER}/sstate-cache"
+    else
+        echo "::warning::cannot create ${OEE_MASTER}/sstate-cache;" \
+             "sstate stays in the branch source cache"
+    fi
+fi
+
 # trusted builds run their own hash equivalence server so the
-# mappings land in the database next to the branch sstate-cache; the
-# PR gate keeps the distro default (auto, per-build private database)
-# so untrusted code cannot write shared state (workflow inputs arrive
-# as true/false strings)
+# mappings land in the database next to sstate-cache under oee_master;
+# the PR gate keeps the distro default (auto, per-build private
+# database) so untrusted code cannot write shared state (workflow
+# inputs arrive as true/false strings)
 case "${GATE_HASHSERV_DIRECT:-0}" in
     1|true) GATE_HASHSERV_DIRECT=1 ;;
     *) GATE_HASHSERV_DIRECT=0 ;;
@@ -111,9 +128,9 @@ if [ "${GATE_HASHSERV_DIRECT}" = "1" ] \
         && [ -n "${CACHE_SRC_DIR}" ] && [ -d "${CACHE_SRC_DIR}" ]; then
     if HASHSERV_SOCK=$(bash "$(dirname "$0")/ensure_hashserve.sh" \
             "${CACHE_SRC_DIR}" "${ATOMGIT_RUN_ID:-run}-$$" \
-            "${CACHE_SRC_DIR}" 2>&1); then
+            "${OEE_MASTER}" 2>&1); then
         echo "hash equivalence server: ${HASHSERV_SOCK}"
-        echo "hash equivalence database: ${CACHE_SRC_DIR}/hashserve.db"
+        echo "hash equivalence database: ${OEE_MASTER}/hashserve.db"
         GATE_HASHSERV_CONF="BB_HASHSERVE = \"unix://${HASHSERV_SOCK}\""
     else
         echo "${HASHSERV_SOCK}"
@@ -171,12 +188,13 @@ resource_report
 python3 -c 'import yaml' >/dev/null 2>&1 || \
     pip3 install -q pyyaml -i https://pypi.tuna.tsinghua.edu.cn/simple
 python3 - "${SAMPLE_YAML}" "${BUILD_YAML}" "${CACHE_SRC_DIR}" \
-    "${GATE_BB_THREADS}" << 'PYEOF'
+    "${GATE_BB_THREADS}" "${GATE_SSTATE_DIR}" << 'PYEOF'
 import os
 import sys
 import yaml
 
-src, dst, cache, bb_threads = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+src, dst, cache, bb_threads, sstate = (
+    sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
 
 with open(src, 'r') as f:
     data = yaml.safe_load(f)
@@ -184,10 +202,19 @@ with open(src, 'r') as f:
 data['build_in'] = 'host'
 if cache:
     data['cache_src_dir'] = cache
+extra = [
+    'DATETIME = "20260101000000"',
+    'INHERIT += "rm_work"',
+    f'BB_NUMBER_THREADS = "{bb_threads}"',
+    f'PARALLEL_MAKE = "-j{bb_threads}"',
+]
+# oebuild's QuickBuild rewrites compile.yaml from a serializer that
+# drops sstate_dir, so pin SSTATE_DIR in local_conf instead (the
+# template default is a ?= and this assignment overrides it)
+if sstate:
+    extra.append(f'SSTATE_DIR = "{sstate}"')
 data['local_conf'] = (data.get('local_conf') or '') + \
-    '\nDATETIME = "20260101000000"\nINHERIT += "rm_work"\n' + \
-    f'BB_NUMBER_THREADS = "{bb_threads}"\n' + \
-    f'PARALLEL_MAKE = "-j{bb_threads}"\n'
+    '\n' + '\n'.join(extra) + '\n'
 
 hashserv_conf = os.environ.get('GATE_HASHSERV_CONF', '')
 if hashserv_conf:
@@ -203,6 +230,7 @@ with open(dst, 'w') as f:
 print(f"Generated compile YAML: {dst}")
 print(f"  build_in: {data['build_in']}")
 print(f"  cache_src_dir: {data.get('cache_src_dir', '(none)')}")
+print(f"  sstate_dir: {sstate or '(branch cache default)'}")
 print(f"  bitbake_cmds: {data.get('bitbake_cmds', 'default')}")
 print(f"  bb_threads: {bb_threads}")
 print(f"  hashserve: {hashserv_conf or '(distro default)'}")
