@@ -1,0 +1,415 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Weekly regeneration of the shared sstate cache (mode A).
+#
+# The CI keeps a single writable sstate-cache shared by every build on
+# the runner host, isolated under <share>/oee_master next to the hash
+# equivalence database so clearing it never touches the downloaded
+# sources or layer checkouts. That is fast and simple but accumulates
+# variants, dead objects and drift, so it is wiped and rebuilt from
+# scratch once a week:
+#   1. purge    clear <share>/oee_master/{sstate-cache,hashserve.db}
+#               plus the pre-isolation copies still sitting in the
+#               branch src tree (scheduled runs purge automatically;
+#               a manual dispatch without confirm=yes skips the
+#               purge and rebuilds against the existing cache)
+#   2. seed     build qemu-aarch64 alone on a 16-core runner; every
+#               task reports its equivalence mapping into the shared
+#               database and the native/allarch objects land first
+#   3. stages   rebuild the other gate and daily targets in stages of
+#               at most eight after the seed; a stage starts only when
+#               the previous one has finished
+#
+# Target set: the six PR-gate targets (qemu-aarch64 is the seed) plus
+# the twelve daily targets. To cover one more target, copy a build_*
+# job into the last stage with fewer than eight jobs (or open a new
+# stage that needs the previous one) and append it to the report
+# job's needs and result list.
+#
+# Schedule: Sunday 01:00 Asia/Shanghai, after Saturday night's daily
+# build has finished, so the full cold rebuild has the whole of Sunday
+# to complete ahead of the next daily build at 22:00. Scheduled runs
+# execute only in the upstream repository: the guard runs in every
+# job (regen_build.sh), so a copy that still fires the schedule skips
+# every build instead of spending runner time. Manual dispatch keeps
+# working everywhere for debugging.
+#
+# Platform notes (same as daily_build.yml): strategy.matrix is
+# rejected at compile time (static jobs below). The hosted runner
+# pool fits about a dozen 8-CPU pods and evicts pods queued for
+# roughly 50 minutes, so the fan-out is staged: launching all 17 at
+# once starved five of them on 2026-12-13, stages of at most eight
+# keep every pod running.
+
+name: openeuler_embedded_cache_regen
+
+on:
+  schedule:
+    - cron: '0 1 * * 0'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'yes wipes sstate-cache and hashserve.db first; anything else rebuilds against the existing cache'
+        required: false
+        default: ''
+
+permissions:
+  repository: read
+
+env:
+  GATE_RUN_ID: ${{ atomgit.run_id }}
+  GATE_UPSTREAM_REPO: openeuler/yocto-meta-openeuler
+  GATE_SHARE_DIR: /home/jenkins/ccache/openeuler_embedded
+  GATE_TARGET_BRANCH: master
+  GATE_BUILD_SOURCE: checkout
+  # every build reports equivalence mappings into the shared database
+  GATE_HASHSERV_DIRECT: '1'
+
+jobs:
+  purge:
+    name: Purge shared cache
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Purge sstate-cache and hashserve.db
+        env:
+          PURGE_CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -e
+          rc=0
+          bash .gitcode/workflows/scripts/repo_guard.sh || rc=$?
+          if [ "${rc}" -eq 10 ]; then
+              echo "scheduled regeneration skipped by the repository guard"
+              exit 0
+          elif [ "${rc}" -ne 0 ]; then
+              echo "::error::repository guard failed (rc=${rc})"
+              exit "${rc}"
+          fi
+          # scheduled runs purge without the manual confirm input; a
+          # manual dispatch without confirm=yes skips the wipe and
+          # rebuilds against the existing cache instead
+          if [ -z "${PURGE_CONFIRM}" ] && [ -n "${ATOMGIT_EVENT_NAME:-}" ] \
+                  && [ "${ATOMGIT_EVENT_NAME}" != "Manual" ]; then
+              PURGE_CONFIRM=yes
+          fi
+          if [ "${PURGE_CONFIRM}" != "yes" ]; then
+              echo "purge skipped: confirm=yes not given," \
+                   "rebuilding against the existing cache"
+              exit 0
+          fi
+          PURGE_CONFIRM=yes \
+              bash .gitcode/workflows/scripts/cache_maintenance.sh purge_sstate
+
+  build_qemu_aarch64:
+    name: Build qemu-aarch64 (seed)
+    needs: purge
+    # the seed build carries the whole cold native workload alone
+    runs-on: [self-hosted, embedded_master, x86, cpu=16]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build qemu-aarch64
+        env:
+          GATE_BB_THREADS: '16'
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 qemu-aarch64
+
+  build_qemu_arm32:
+    name: Build qemu-arm32
+    needs: build_qemu_aarch64
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build qemu-arm32
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh arm32 qemu-arm32
+
+  build_x86_64:
+    name: Build x86-64
+    needs: build_qemu_aarch64
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build x86-64
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh x86-64 x86-64
+
+  build_hieulerpi1:
+    name: Build hieulerpi1
+    needs: build_qemu_aarch64
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build hieulerpi1
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 hieulerpi1
+
+  build_qemu_riscv64:
+    name: Build qemu-riscv64
+    needs: build_qemu_aarch64
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build qemu-riscv64
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh riscv64 qemu-riscv64
+
+  build_phytium:
+    name: Build phytium
+    needs: build_qemu_aarch64
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build phytium
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 phytium
+
+  build_kp920:
+    name: Build kp920
+    needs: build_qemu_aarch64
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build kp920
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 kp920
+
+  build_ok3588:
+    name: Build ok3588
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build ok3588
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 ok3588
+
+  build_ok3568:
+    name: Build ok3568
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build ok3568
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 ok3568
+
+  build_ok_a40i:
+    name: Build ok-a40i
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build ok-a40i
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh arm32 ok-a40i
+
+  build_visionfive2:
+    name: Build visionfive2
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build visionfive2
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh riscv64 visionfive2
+
+  build_hi3093:
+    name: Build hi3093
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build hi3093
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 hi3093
+
+  build_3591rc:
+    name: Build 3591rc
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build 3591rc
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 3591rc
+
+  build_hipico:
+    name: Build hipico
+    needs: [build_qemu_aarch64, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build hipico
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh arm32 hipico
+
+  build_ok3399:
+    name: Build ok3399
+    needs: [build_qemu_aarch64, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build ok3399
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 ok3399
+
+  build_orangepi4_lts:
+    name: Build orangepi4-lts
+    needs: [build_qemu_aarch64, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build orangepi4-lts
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 orangepi4-lts
+
+  build_orangepi5:
+    name: Build orangepi5
+    needs: [build_qemu_aarch64, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build orangepi5
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 orangepi5
+
+  build_roc_rk3588s_pc:
+    name: Build roc-rk3588s-pc
+    needs: [build_qemu_aarch64, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build roc-rk3588s-pc
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 roc-rk3588s-pc
+
+  report:
+    name: Report regeneration
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc, build_hipico, build_ok3399, build_orangepi4_lts, build_orangepi5, build_roc_rk3588s_pc]
+    if: always()
+    runs-on: [self-hosted, embedded_master, x86, cpu=4]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Summarize
+        env:
+          GATE_REGEN_RESULTS: ${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }},${{ needs.build_kp920.result }},${{ needs.build_ok3588.result }},${{ needs.build_ok3568.result }},${{ needs.build_ok_a40i.result }},${{ needs.build_visionfive2.result }},${{ needs.build_hi3093.result }},${{ needs.build_3591rc.result }},${{ needs.build_hipico.result }},${{ needs.build_ok3399.result }},${{ needs.build_orangepi4_lts.result }},${{ needs.build_orangepi5.result }},${{ needs.build_roc_rk3588s_pc.result }}
+        run: |
+          set -e
+          rc=0
+          bash .gitcode/workflows/scripts/repo_guard.sh || rc=$?
+          if [ "${rc}" -eq 10 ]; then
+              echo "report: skipped by the repository guard"
+              exit 0
+          elif [ "${rc}" -ne 0 ]; then
+              echo "::error::repository guard failed (rc=${rc})"
+              exit "${rc}"
+          fi
+          echo "cache regen results:"
+          echo "  ${GATE_REGEN_RESULTS}"
+          base="${GATE_SHARE_DIR}/oee_master"
+          echo "sstate-cache: $(du -sh "${base}/sstate-cache" 2>/dev/null | cut -f1 || echo absent)"
+          if [ -e "${base}/hashserve.db" ]; then
+              ls -l "${base}/hashserve.db"
+          else
+              echo "hashserve.db: absent"
+          fi
+          legacy="${GATE_SHARE_DIR}/${GATE_TARGET_BRANCH}/oebuild_workspace/src/sstate-cache"
+          echo "legacy src sstate-cache: $(du -sh "${legacy}" 2>/dev/null | cut -f1 || echo absent)"
