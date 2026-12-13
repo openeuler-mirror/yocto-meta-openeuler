@@ -34,6 +34,7 @@ if [ "$(id -un)" != "jenkins" ]; then
             GATE_BB_THREADS="${GATE_BB_THREADS:-}" \
             GATE_RESOURCE_DIAG="${GATE_RESOURCE_DIAG:-}" \
             GATE_BUILD_SOURCE="${GATE_BUILD_SOURCE:-}" \
+            GATE_HASHSERV_DIRECT="${GATE_HASHSERV_DIRECT:-}" \
             ATOMGIT_BASE_REF="${ATOMGIT_BASE_REF:-}" \
             ATOMGIT_HEAD_REF="${ATOMGIT_HEAD_REF:-}" \
             "PATH=${PATH}" \
@@ -96,6 +97,30 @@ if [ -n "${CACHE_SRC_DIR}" ] && [ ! -d "${CACHE_SRC_DIR}" ]; then
          "building without the cache (network clones, slower)"
 fi
 
+# trusted builds run their own hash equivalence server so the
+# mappings land in the database next to the branch sstate-cache; the
+# PR gate keeps the distro default (auto, per-build private database)
+# so untrusted code cannot write shared state (workflow inputs arrive
+# as true/false strings)
+case "${GATE_HASHSERV_DIRECT:-0}" in
+    1|true) GATE_HASHSERV_DIRECT=1 ;;
+    *) GATE_HASHSERV_DIRECT=0 ;;
+esac
+GATE_HASHSERV_CONF=""
+if [ "${GATE_HASHSERV_DIRECT}" = "1" ] \
+        && [ -n "${CACHE_SRC_DIR}" ] && [ -d "${CACHE_SRC_DIR}" ]; then
+    if HASHSERV_SOCK=$(bash "$(dirname "$0")/ensure_hashserve.sh" \
+            "${CACHE_SRC_DIR}" "${ATOMGIT_RUN_ID:-run}-$$" \
+            "${CACHE_SRC_DIR}" 2>&1); then
+        echo "hash equivalence server: ${HASHSERV_SOCK}"
+        echo "hash equivalence database: ${CACHE_SRC_DIR}/hashserve.db"
+        GATE_HASHSERV_CONF="BB_HASHSERVE = \"unix://${HASHSERV_SOCK}\""
+    else
+        echo "${HASHSERV_SOCK}"
+    fi
+fi
+export GATE_HASHSERV_CONF
+
 # the workspace itself is ephemeral for this run
 WORK_DIR="/tmp/${BUILD_NAME}"
 
@@ -147,6 +172,7 @@ python3 -c 'import yaml' >/dev/null 2>&1 || \
     pip3 install -q pyyaml -i https://pypi.tuna.tsinghua.edu.cn/simple
 python3 - "${SAMPLE_YAML}" "${BUILD_YAML}" "${CACHE_SRC_DIR}" \
     "${GATE_BB_THREADS}" << 'PYEOF'
+import os
 import sys
 import yaml
 
@@ -163,6 +189,10 @@ data['local_conf'] = (data.get('local_conf') or '') + \
     f'BB_NUMBER_THREADS = "{bb_threads}"\n' + \
     f'PARALLEL_MAKE = "-j{bb_threads}"\n'
 
+hashserv_conf = os.environ.get('GATE_HASHSERV_CONF', '')
+if hashserv_conf:
+    data['local_conf'] += hashserv_conf + '\n'
+
 if data.get('bitbake_cmds'):
     data['bitbake_cmds'] = [cmd for cmd in data['bitbake_cmds']
                            if 'do_populate_sdk' not in cmd]
@@ -175,6 +205,7 @@ print(f"  build_in: {data['build_in']}")
 print(f"  cache_src_dir: {data.get('cache_src_dir', '(none)')}")
 print(f"  bitbake_cmds: {data.get('bitbake_cmds', 'default')}")
 print(f"  bb_threads: {bb_threads}")
+print(f"  hashserve: {hashserv_conf or '(distro default)'}")
 PYEOF
 
 # Step 2: initialize the ephemeral workspace
