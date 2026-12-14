@@ -1,10 +1,11 @@
 #!/bin/bash
 # Build a yocto image for the GitCode Actions PR gate.
 #
-# Usage: build_image.sh <arch> <image_name>
+# Usage: build_image.sh <arch> <image_name> [--smoke]
 #   arch:       aarch64 / arm32 / x86-64 / riscv64
 #   image_name: qemu-aarch64 / qemu-arm32 / x86-64 / hieulerpi1 /
 #               qemu-riscv64 / phytium
+#   --smoke:    boot the built QEMU image and run a quick serial smoke test
 #
 # Mirrors the Jenkins gate's buildTask/dynamicBuild: each run gets an
 # ephemeral oebuild workspace under /tmp, the PR checkout is linked in
@@ -37,14 +38,35 @@ if [ "$(id -un)" != "jenkins" ]; then
             GATE_RESOURCE_DIAG="${GATE_RESOURCE_DIAG:-}" \
             GATE_BUILD_SOURCE="${GATE_BUILD_SOURCE:-}" \
             GATE_HASHSERV_DIRECT="${GATE_HASHSERV_DIRECT:-}" \
+            GATE_SMOKE_ROOT_PASSWORD="${GATE_SMOKE_ROOT_PASSWORD:-}" \
+            GATE_SMOKE_BOOT_TIMEOUT="${GATE_SMOKE_BOOT_TIMEOUT:-}" \
+            GATE_SMOKE_COMMAND_TIMEOUT="${GATE_SMOKE_COMMAND_TIMEOUT:-}" \
+            GATE_SMOKE_TOTAL_TIMEOUT="${GATE_SMOKE_TOTAL_TIMEOUT:-}" \
             ATOMGIT_BASE_REF="${ATOMGIT_BASE_REF:-}" \
             ATOMGIT_HEAD_REF="${ATOMGIT_HEAD_REF:-}" \
             "PATH=${PATH}" \
         bash "$0" "$@"
 fi
 
+if [ "$#" -lt 2 ]; then
+    echo "Usage: $0 <arch> <image_name> [--smoke]" >&2
+    exit 2
+fi
 ARCH="$1"
 IMAGE_NAME="$2"
+SMOKE=0
+shift 2
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --smoke) SMOKE=1 ;;
+        *)
+            echo "::error::unknown argument: $1" >&2
+            exit 2
+            ;;
+    esac
+    shift
+done
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Cap parallelism: the CPU count visible inside the build container can
 # be larger than the runner's actual CPU quota, which makes bitbake
@@ -86,6 +108,7 @@ SAMPLE_YAML="${REPO_DIR}/.oebuild/samples/${ARCH}/${IMAGE_NAME}.yaml"
 RUN_ID="${GATE_RUN_ID:-$$}"
 BUILD_YAML="/tmp/oebuild-gate-${IMAGE_NAME}-${RUN_ID}.yaml"
 BUILD_LOG="/tmp/oebuild-gate-${IMAGE_NAME}-${RUN_ID}.log"
+SMOKE_LOG="/tmp/oebuild-gate-${IMAGE_NAME}-${RUN_ID}.smoke.log"
 BUILD_NAME="oebuild-gate-${IMAGE_NAME}-${RUN_ID}"
 
 # shared per-branch source cache, exactly the Jenkins gate's
@@ -308,7 +331,78 @@ if [ "${fail}" -ne 0 ]; then
     exit 1
 fi
 
-# cleanup: drop the ephemeral workspace; the shared cache is untouched
 echo "${IMAGE_NAME} build PASSED"
-rm -rf "${WORK_DIR}" "${BUILD_YAML}" "${BUILD_LOG}"
+
+if [ "${SMOKE}" -eq 1 ]; then
+    echo "Locating deployed QEMU qemuboot.conf..."
+    QB_CONF=$(find "${WORK_DIR}/build" -path '*/tmp/deploy/images/*' \
+        -name '*.qemuboot.conf' -type f -print -quit 2>/dev/null || true)
+    if [ -z "${QB_CONF}" ]; then
+        QB_CONF=$(find "${WORK_DIR}/build" -path '*/tmp/deploy/images/*' \
+            -name '*.qemuboot.conf' -type l -print -quit 2>/dev/null || true)
+    fi
+    if [ -z "${QB_CONF}" ]; then
+        echo "::error::${IMAGE_NAME} smoke test requested but no *.qemuboot.conf was deployed"
+        echo "full build log kept at ${BUILD_LOG}"
+        rm -rf "${WORK_DIR}" "${BUILD_YAML}"
+        exit 1
+    fi
+
+    echo "QEMU smoke test: ${QB_CONF}"
+    if ! python3 -c 'import pexpect' >/dev/null 2>&1; then
+        echo "pexpect not found; installing pexpect==4.9.0 for the QEMU smoke test..."
+        PEXPECT_SPEC="pexpect==4.9.0"
+        PEXPECT_OK=0
+        if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+            if sudo -n pip3 install --quiet "${PEXPECT_SPEC}" \
+                    -i https://pypi.tuna.tsinghua.edu.cn/simple; then
+                PEXPECT_OK=1
+            fi
+        fi
+        if [ "${PEXPECT_OK}" -ne 1 ]; then
+            if pip3 install --quiet --user "${PEXPECT_SPEC}" \
+                    -i https://pypi.tuna.tsinghua.edu.cn/simple; then
+                PEXPECT_OK=1
+            fi
+        fi
+        if [ "${PEXPECT_OK}" -ne 1 ]; then
+            echo "::error::${IMAGE_NAME} smoke test requires pexpect (pip install failed)"
+            echo "full build log kept at ${BUILD_LOG}"
+            rm -rf "${WORK_DIR}" "${BUILD_YAML}"
+            exit 1
+        fi
+    fi
+
+    TIMEOUT_TOTAL="${GATE_SMOKE_TOTAL_TIMEOUT:-600}"
+    case "${TIMEOUT_TOTAL}" in
+        ''|0|0*|*[!0-9]*) TIMEOUT_TOTAL=600 ;;
+    esac
+    set +e
+    if command -v timeout >/dev/null 2>&1; then
+        timeout --kill-after=30 "$((TIMEOUT_TOTAL + 60))" \
+            python3 "${SCRIPT_DIR}/qemu_smoke.py" \
+            --qemuboot "${QB_CONF}" \
+            --src-dir "${WORK_DIR}/src" \
+            --log "${SMOKE_LOG}"
+        SMOKE_RC=$?
+    else
+        python3 "${SCRIPT_DIR}/qemu_smoke.py" \
+            --qemuboot "${QB_CONF}" \
+            --src-dir "${WORK_DIR}/src" \
+            --log "${SMOKE_LOG}"
+        SMOKE_RC=$?
+    fi
+    set -e
+    if [ "${SMOKE_RC}" -ne 0 ]; then
+        echo "::error::${IMAGE_NAME} QEMU smoke FAILED (rc=${SMOKE_RC})"
+        echo "smoke log kept at ${SMOKE_LOG}"
+        echo "full build log kept at ${BUILD_LOG}"
+        rm -rf "${WORK_DIR}" "${BUILD_YAML}"
+        exit 1
+    fi
+    echo "${IMAGE_NAME} smoke PASSED"
+fi
+
+# cleanup: drop the ephemeral workspace; the shared cache is untouched
+rm -rf "${WORK_DIR}" "${BUILD_YAML}" "${BUILD_LOG}" "${SMOKE_LOG}"
 echo "${IMAGE_NAME} gate check complete"

@@ -17,7 +17,7 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 |---|---|---|
 | 提交检查（commit_msg + commit_scope） | `code_check` | ~1 分钟；镜像 job 会等待它通过 |
 | 文档构建（Sphinx，`-W` 严格模式） | `build_docs` | ~30 秒（仅 PR 触及 docs 时执行） |
-| 六个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium） | `build_*` | 每个约 5~15 分钟；PR 只改 docs/.gitcode 时跳过 |
+| 六个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium） | `build_*` | 每个约 5~15 分钟；PR 只改 docs/.gitcode 时跳过；4 个 QEMU 目标构建成功后还会执行串口冒烟（约 +15~60 秒） |
 | 结果标签（`ci_successful` / `ci_failed`） | `label_pr` | 全部 job 结束后 ~10 秒 |
 
 触发方式：PR open/update/reopen、PR 评论 `/retest`、页面手动 workflow_dispatch
@@ -40,7 +40,8 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
         ├── check_commits.sh        # commit_msg（gitlint）+ commit_scope
         ├── label_pr.sh             # 根据全部 job 结果打 ci_successful / ci_failed（PR 号来自 job outputs）
         ├── build_docs.sh           # 文档构建（切 jenkins 用户 + Sphinx）
-        ├── build_image.sh          # 镜像构建（oebuild 全流程 + 三重判据）
+        ├── build_image.sh          # 镜像构建（oebuild 全流程 + 三重判据 + 可选 QEMU 冒烟）
+        ├── qemu_smoke.py           # QEMU 串口冒烟：启动到登录、基础检查、关机（pexpect）
         ├── daily_targets.py        # 目标选择（enabled + dispatch 子集）
         ├── daily_build.sh          # 单目标构建 + 状态文件
         └── report_daily.sh         # 每日结果汇总 + 失败时提 issue（桩）
@@ -264,7 +265,12 @@ fi
 5. 三重判据（§6）；失败时打印第一个 ERROR 前后 20 行和日志尾部 80 行，并保留
    完整构建日志。资源诊断（cpu/内存/磁盘/cgroup）默认关闭，只有
    `GATE_RESOURCE_DIAG=1` 时才输出，避免公开日志暴露 runner 容量。
-6. 清理：删掉临时工作区（失败时保留构建日志）；**共享缓存不动**。
+6. QEMU 冒烟（仅带 `--smoke` 调用时，PR 门禁的 4 个 QEMU job）：在构建判据
+   通过后、清理工作区之前，定位 `build/*/tmp/deploy/images/*/*.qemuboot.conf`，
+   调用 `qemu_smoke.py`（§16）启动镜像、串口登录并检查基础系统；冒烟失败时
+   保留构建日志与 `*.smoke.log` 并让 job 失败。
+7. 清理：删掉临时工作区（构建/冒烟失败时保留 `${IMAGE_NAME}*.log` 日志）；
+   **共享缓存不动**。
 
 ### 4.4 文档构建流程（build_docs.sh）
 
@@ -307,6 +313,10 @@ fi
 | `GATE_PR_NUMBER_FALLBACK` | workflow label env（`needs.build_docs.outputs.pr`） | 空 | PR 号备用来源 |
 | `GATE_BB_THREADS` | 可选 | `8` | bitbake `BB_NUMBER_THREADS` / `PARALLEL_MAKE` 并行度（0 或非数字回退 8） |
 | `GATE_RESOURCE_DIAG` | 可选 | `0` | 设为 1 时输出 cpu/内存/磁盘/cgroup 诊断（默认关闭） |
+| `GATE_SMOKE_ROOT_PASSWORD` | 可选 | `openEuler@2021` | QEMU 串口冒烟 root 密码（对应 `openeuler-image-common.inc` 预设策略） |
+| `GATE_SMOKE_BOOT_TIMEOUT` | 可选 | `300` | 等待串口 `login:` 的秒数 |
+| `GATE_SMOKE_COMMAND_TIMEOUT` | 可选 | `180` | 登录交互与检查命令的秒数上限（关机等待另计 30~60s） |
+| `GATE_SMOKE_TOTAL_TIMEOUT` | 可选 | `600` | 单目标冒烟总超时（build_image.sh 外层兜底再加 60s） |
 
 新增 workflow env 后**必须**把它加进两个构建脚本 runuser 的 `env` 透传列表，
 否则切换用户后值为空。
@@ -323,13 +333,20 @@ fi
 必然假绿。`ERROR` 是子串匹配，偏保守；必要时可收紧为 `^ERROR:`。文档构建以
 `make html -W` 退出码为准（Sphinx 严格模式）。
 
+带 `--smoke` 的 QEMU job（qemu-aarch64/qemu-arm32/qemu-riscv64/x86-64）还必须
+通过 `qemu_smoke.py`：串口登录成功、`/proc/interrupts`/`/proc/self/maps`/
+`uname -a`/`/etc/os-release` 检查通过、`sshd` 处于 active、无未在 allowlist
+中的 failed systemd unit，并能正常 poweroff 退出 QEMU。冒烟失败使
+`build_image.sh` 以非 0 退出，从而让 `label_pr.sh` 打 `ci_failed`。
+
 ## 7. 常见修改配方
 
 ### 新增一个构建目标
 
 1. 确认 `.oebuild/samples/<arch>/<name>.yaml` 存在（arch 取
    aarch64/arm32/x86-64/riscv64）。
-2. 在 yml 里复制任一 `build_*` job，改名字和 `build_image.sh <arch> <name>` 参数。
+2. 在 yml 里复制任一 `build_*` job，改名字和 `build_image.sh <arch> <name>` 参数
+   （QEMU 目标额外加 `--smoke`，非 QEMU 目标不加）。
    job 结构固定为三步：Checkout → Point the build at the PR → Build。
    必须保留 `needs: code_check`、Point 步骤的 `id: pr` 和 Build 步骤的
    `if: ${{ steps.pr.outputs.code_changed != 'false' }}`，否则新 job 不会
@@ -374,6 +391,10 @@ yml 的 `pull_request_comment.comments` 列表加条目（如 `/retest-full`）�
 | `docs gate: docs_changed=false` 但 PR 确实改了 docs | 变更文件列表 API 异常，或路径不在触发集合 | 看前一行的 `could not list PR files`；临时去掉 `if` 条件复核 |
 | `PR event (...) carries no PR number from the gate jobs`（label job） | label job 没收到 job output（checkout 未执行或全部失败） | 看 code_check/build_docs 的 Point 步骤；PR 事件下这是 fail-closed |
 | `discovered PR=[]`（若见到） | 旧版脚本按 PR 号发现；现版本用 run 记录 | 升级到当前版本 checkout_pr.sh |
+| `QEMU smoke FAILED` / `smoke: FAILED at boot` | 镜像未到 `login:`、超时或串口无输出 | 看保留的 `*.smoke.log` 与上下文；检查 qemuboot.conf/kernel/initrd/console 配置 |
+| `smoke: FAILED at checks` 中的 `failed systemd units` | 有未 allowlist 的 systemd unit 失败（如环境性 wait-online 之外的真正服务失败） | 查看失败 unit 列表；仅可对已确认的环境性 unit 加 `qemu_smoke.py` allowlist 并注释 |
+| `smoke: FAILED at login` | 镜像 root 密码策略/sshd/PAM 配置变化，或串口登录失败（faillock 只允许一次尝试） | 对照 `openeuler-image-common.inc` 的 root 密码/SSH 预设；更新 `GATE_SMOKE_ROOT_PASSWORD` 或修复镜像 |
+| 冒烟提示 `no *.qemuboot.conf was deployed` | QEMU job 带 `--smoke` 但产物缺失/路径变化 | 检查构建判据与 `tmp/deploy/images/*` 产物 |
 
 ### 本地复现方法（改脚本后先本地跑，再上线）
 
@@ -441,8 +462,12 @@ ATOMGIT_HEAD_REF=test/gitcode-action ATOMGIT_BASE_REF=master \
 # 1. 语法
 python3 -c "import yaml; yaml.safe_load(open('.gitcode/workflows/pr_gate.yml'))"
 bash -n .gitcode/workflows/scripts/*.sh
+python3 -B -c 'import ast; ast.parse(open(".gitcode/workflows/scripts/qemu_smoke.py").read())'
 
-# 2. 本地冒烟（§8 的命令）
+# 2. 本地冒烟（§8 的命令）；QEMU 冒烟可直接用现有构建产物验证：
+python3 -B .gitcode/workflows/scripts/qemu_smoke.py \
+  --qemuboot <build>/tmp/deploy/images/<machine>/*.qemuboot.conf \
+  --src-dir <workspace>/src --log /tmp/smoke.log
 
 # 3. 提交（gitlint：必须有正文）
 git commit -s -m "<area>: <subject>" -m "<正文>"
@@ -462,6 +487,8 @@ git push <remote> <branch>:master
 #    - build_image 的 yaml 生成输出（build_in/cache_src_dir/bitbake_cmds/
 #      bb_threads）
 #    - 三重判据与 PASSED
+#    - QEMU job 的 "QEMU smoke: PASSED ... boot=...s total=...s" 与
+#      "allowing environmental failed units"
 #    - label job: "event=MR pr=N" 与 "applied label ..."（不再出现
 #      run record lookup；PR 事件无 PR 号时应 exit 1）
 ```
@@ -489,6 +516,10 @@ git push <remote> <branch>:master
   runner 容量。
 - **yml 的 6 个构建 job 不抽公共脚本步骤**：GitCode Actions 无 YAML 锚点，
   重复是刻意的；修改时注意 7 处同步（含 docs）。
+- **QEMU 冒烟内嵌 build_image.sh**：镜像工作区是该 pod 的 `/tmp`，不跨 pod
+  持久化；冒烟必须在 `build_image.sh` 删除 workspace 之前执行（§16）。采用
+  pexpect 驱动串口而不是 SSH/TuxRun 容器（`pexpect` 缺失时运行时 pip 兜底），
+  避免新增 `openssh-clients` 依赖与嵌套 Docker。
 
 ## 13. 每日构建（daily build）
 
@@ -708,16 +739,19 @@ DOCS_PUSH_TOKEN="$(ag auth token)" \
   bash .gitcode/workflows/scripts/label_pr.sh
 ```
 
-## 16. CI 中的 QEMU 网络约定（slirp）
+## 16. CI 中的 QEMU 网络约定与冒烟测试
 
 CI 中的 QEMU 启动不走 `oebuild runqemu`：runner 本身已经是容器，oebuild
 会再嵌套一层 Docker，并且 oebuild 拒绝 root 用户。需要启动 QEMU 时，在构建
-容器内直接调用 poky 的 `runqemu`，并显式传入 `slirp`：
+容器内直接调用 poky 的 `runqemu` 脚本，并显式传入 `slirp`。优先把
+`*.qemuboot.conf` 作为位置参数传给 `runqemu`（避免传 MACHINE 名触发
+`bitbake -e` 和 `ls -t *.qemuboot.conf` 的歧义），也不需要 source
+`oe-init-build-env`：
 
 ```bash
 cd "$BUILD_DIR"
-. "$SRC_DIR/yocto-poky/oe-init-build-env" .
-runqemu qemu-aarch64 nographic slirp
+python3 "$SRC_DIR/yocto-poky/scripts/runqemu" "$QEMUBOOT_CONF" \
+  nographic slirp qemuparams="-no-reboot" bootparams="panic=1"
 ```
 
 约定：
@@ -735,12 +769,66 @@ runqemu qemu-aarch64 nographic slirp
 - slirp 是 poky runqemu 的原生位置参数；oebuild runqemu 没有单独的
   网络模式开关，直接把 `slirp` 透传即可（`oebuild runqemu nographic
   slirp`）。CI 直接调用 runqemu 时同样使用 `slirp`。
-- 本次不新增冒烟作业；未来若在 `build_image.sh` 之后增加启动/ssh 步骤，
-  必须在该脚本删除临时 workspace 之前执行，并确保 CI 镜像包含
-  `ssh`/`scp` 客户端（openssh-clients）。
-- 本次 CI 不走 `bitbake -c testimage`。如果未来接入 OEQA testimage，需要
-  注意 qemurunner 只解析 `hostfwd=tcp::PORT-:22`，当前只绑
-  `127.0.0.1` 的配置需要额外适配。
+- `qemuparams="-no-reboot"` 与 `bootparams="panic=1"` 用于让 panic/重启请求
+  快速退出而不是挂死或静默重启；真正判定仍以串口输出为准，不依赖 runqemu
+  退出码。
+
+### 16.1 PR 门禁的串口冒烟
+
+4 个 QEMU job（qemu-aarch64/qemu-arm32/qemu-riscv64/x86-64）在
+`pr_gate.yml` 中带 `--smoke` 调用 `build_image.sh`；`build_image.sh` 在构建
+三重判据通过后、清理 workspace 前调用 `qemu_smoke.py`。冒烟失败即 build job
+失败，`label_pr.sh` 打 `ci_failed`。
+
+`qemu_smoke.py` 使用成熟的 `pexpect`（与 Buildroot `support/testing` 的 QEMU
+仿真器一致）驱动串口，不依赖 `ssh`/`scp`/`expect` 二进制，也不需要 `Docker`。
+`master_gcc` 镜像若未预装 `pexpect`，`build_image.sh` 会在冒烟前用
+`pip3 install pexpect==4.9.0` 兜底安装（有免密 sudo 时系统级安装，否则
+`--user`，与 pyyaml 的兜底一致）；重建 `openeuler-ci-builder` 镜像时应把
+`pexpect==4.9.0` 加入 Dockerfile 的 pip 安装行：
+
+1. 用 `configparser.RawConfigParser(interpolation=None)` 从 qemuboot.conf 读
+   `machine`，向上找到含 `conf/local.conf` 的 `BUILD_DIR`；解析 `src/yocto-poky/
+   scripts/runqemu` 与 qbconf，PTY 启动 `runqemu <qbconf> nographic slirp ...`。
+   rm_work 会删除镜像 recipe 的 `staging_dir_native`，runqemu 可能因此回退到
+   `bitbake -e`（冒烟 shell 无 bitbake）；脚本从 qbconf 的
+   `staging_bindir_native` 推导仍保留的 `qemu-helper-native` sysroot，并通过
+   `OECORE_NATIVE_SYSROOT` 传给 runqemu。
+2. 只把 guest 输出写入日志（剥 ANSI）；等待 `login:`，期间检测
+   `Kernel panic - not syncing` 等致命模式。
+3. 发送 `root` + 预设密码（默认 `openEuler@2021`，可用
+   `GATE_SMOKE_ROOT_PASSWORD` 覆盖）。**只尝试一次**：镜像 PAM 的
+   `pam_faillock deny=3 even_deny_root` 会锁 root；密码不写日志/不回显。
+4. 登录后设置 `NO_COLOR=1`、`PAGER=cat`、`stty columns 200` 和唯一 PS1/PS2
+   （`__QEMU_SMOKE_<nonce>__# `），用分隔 marker 捕获命令输出，避免 ANSI/
+   命令回显干扰。
+5. 检查项（参考 TuxRun/LKFT boot 基准与 OEQA systemd 测试思路）：
+   - `cat /proc/interrupts`、`cat /proc/self/maps`、`uname -a` 成功且输出含
+     `Linux`（验证 procfs、用户态执行与内核基础能力）
+   - `uname -m` 与目标架构匹配（qemu-aarch64→aarch64、qemu-arm→armv7l/armv8l、
+     qemu-riscv64→riscv64、generic-x86-64→x86_64）、`uname -r` 非空
+   - `/etc/os-release` 的 `ID=openeuler` 且 `NAME` 含 `openEuler`
+   - `sshd.service`（或 `sshd.socket`）active，最多轮询 60s
+   - `systemctl list-units --failed` 为空且命令退出码为 0（stderr 不混入单元
+     列表）；允许的环境性失败 unit 写在 `qemu_smoke.py` 的
+     `ALLOWED_FAILED_UNITS` 并输出提示
+   - **不等待 `multi-user.target`**：slirp 下 `systemd-networkd-wait-online.service`
+     会等待/超时约 2 分钟并让 `is-system-running` 停在 `starting`，因此冒烟
+     以 `sshd` active + failed-units allowlist 作为系统可用判据，不把网络/IP
+     可达性作为门禁项（`qemu-arm.conf` 未设 `net.ifnames=0`）。
+6. 检查通过后发送 `poweroff -f` 并等待 QEMU 退出：等待时间为 60s（受总预算
+   限制时最低不小于 30s），超时按失败处理并终止进程组。总超时默认 600s
+   （boot 300s、命令 180s），可用 `GATE_SMOKE_*_TIMEOUT` 覆盖；典型成功耗时
+   约 15~30 秒。
+7. 冒烟日志（`/tmp/oebuild-gate-<image>-<run_id>.smoke.log`）头部记录
+   machine/qbconf/BUILD_DIR/精确 reproducer 命令/超时，后接原始串口输出；
+   失败时保留该日志与构建日志，脚本打印失败阶段、±15 行上下文和最后 100 行
+   日志（剥 ANSI、密码脱敏）；成功时随 workspace 一起删除。
+
+注意：CI 当前仍不走 `bitbake -c testimage`（`qemurunner` 只解析
+`hostfwd=tcp::PORT-:22`，当前只绑 `127.0.0.1` 的配置需要适配）。若未来改为
+SSH 验证或接入 TuxRun/OEQA，需要确保 CI 镜像包含 `ssh`/`scp` 客户端
+（openssh-clients），且不能绕开本次构建的 `openeuler-image` rootfs。
 
 ## 17. 定时任务的仓库守卫（repo guard）
 
