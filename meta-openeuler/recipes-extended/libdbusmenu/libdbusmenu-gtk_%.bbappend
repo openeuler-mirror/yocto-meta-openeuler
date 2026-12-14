@@ -1,3 +1,5 @@
+OPENEULER_LOCAL_NAME = "libdbusmenu"
+
 # main bb: https://github.com/MarkusVolk/meta-wayland/blob/master/recipes-extended/libdbusmenu/libdbusmenu-gtk_git.bb
 #
 # consume the release tarball from src-openeuler/libdbusmenu
