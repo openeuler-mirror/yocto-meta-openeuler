@@ -18,7 +18,7 @@ def init_environment(){
         env.isTest = "false"
     }
     if (env.mugenRemote == null || env.mugenRemote == ""){
-        env.mugenRemote = "https://gitee.com/openeuler/mugen.git"
+        env.mugenRemote = "https://atomgit.com/openeuler/mugen.git"
     }
     if (env.mugenBranch == null || env.mugenBranch == ""){
         env.mugenBranch = "master"

@@ -135,7 +135,7 @@ workflows承载着整个openEuler Embedded基础设施相关的自动化控制�
 | remoteUname     | xxx                                         | CI执行完二进制发布件发送的目标平台用户名       |
 | remoteID        | xxx                                         | CI执行完二进制发布件发送的目标平台登录密钥     |
 | remoteDir       | xxx                                         | CI执行完二进制发布件发送到目标平台的           |
-| mugenRemote     | https://gitee.com/openeuler/mugen.git       | openEuler 测试框架mugen仓                      |
+| mugenRemote     | https://atomgit.com/openeuler/mugen.git       | openEuler 测试框架mugen仓                      |
 | mugenBranch     | master                                      | openEuler 测试框架mugen分支名                  |
 | commentRepoName | yocto-meta-openeuler                        | CI结果发送仓，结果以issue方式承载              |
 
@@ -161,7 +161,7 @@ workflows承载着整个openEuler Embedded基础设施相关的自动化控制�
 | remoteUname     | xxx                                         | CI执行完二进制发布件发送的目标平台用户名       |
 | remoteID        | xxx                                         | CI执行完二进制发布件发送的目标平台登录密钥     |
 | remoteDir       | xxx                                         | CI执行完二进制发布件发送到目标平台的           |
-| mugenRemote     | https://gitee.com/openeuler/mugen.git       | openEuler 测试框架mugen仓                      |
+| mugenRemote     | https://atomgit.com/openeuler/mugen.git       | openEuler 测试框架mugen仓                      |
 | mugenBranch     | master                                      | openEuler 测试框架mugen分支名                  |
 | commentRepoName | yocto-meta-openeuler                        | CI结果发送仓，结果以issue方式承载              |
 | IMAGE_NAME      | xxx                                         | 需要构建的OS镜像名                             |
