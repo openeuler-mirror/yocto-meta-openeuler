@@ -118,7 +118,7 @@ def uploadTarImageWithKey(String remote_ip,
         cd \${dir_name}
         tar zcf \${timestamp}.tar.gz \${timestamp}
         ssh -i ${remote_key} -p ${remote_port} -o 'StrictHostKeyChecking no' ${username}@${remote_ip} "mkdir -p ${remote_dir}"
-        scp -i ${remote_key} -p ${remote_port} -o 'StrictHostKeyChecking no' \${timestamp}.tar.gz ${username}@${remote_ip}:${remote_dir}
+        scp -i ${remote_key} -P ${remote_port} -o 'StrictHostKeyChecking no' \${timestamp}.tar.gz ${username}@${remote_ip}:${remote_dir}
     """
 }
 
@@ -152,17 +152,19 @@ def uploadImageWithKey(String remote_ip,
                         String username,
                         String remote_key,
                         String local_dir){
+    // the caller passes local_dir with a trailing slash; strip it in
+    // groovy (a "%/" parameter expansion cannot live inside the GString)
+    def trimmed_dir = local_dir.endsWith('/') ? local_dir.substring(0, local_dir.length() - 1) : local_dir
+    // fingerprint the key for log-side comparison with the server's
+    // authorized_keys (never prints the key material itself)
+    sh "ssh-keygen -lf ${remote_key} || true"
     sh """
-        python3 main.py put_to_dst \
-        -t 0 \
-        -i $remote_ip \
-        -p $remote_port \
-        -ld $local_dir \
-        -dd $remote_dir \
-        -u $username \
-        -k $remote_key \
-        -sign \
-        -d
+        timestamp=`basename ${trimmed_dir}`
+        dir_name=`dirname ${trimmed_dir}`
+        cd \${dir_name}
+        tar zcf \${timestamp}.tar.gz \${timestamp}
+        ssh -i ${remote_key} -p ${remote_port} -o 'StrictHostKeyChecking no' ${username}@${remote_ip} "mkdir -p ${remote_dir}"
+        scp -i ${remote_key} -P ${remote_port} -o 'StrictHostKeyChecking no' \${timestamp}.tar.gz ${username}@${remote_ip}:${remote_dir}
     """
 }
 
@@ -176,12 +178,13 @@ def putSStateCacheToDst(String local_dir, String dst_dir){
 }
 
 def uploadLogWithKey(String remote_ip,
+                    String remote_port,
                     String remote_dir,
                     String username,
                     String remote_key,
                     String local_path){
     sh """
-        scp -i ${remote_key} -o 'StrictHostKeyChecking no' ${local_path} ${username}@${remote_ip}:${remote_dir}
+        scp -i ${remote_key} -P ${remote_port} -o 'StrictHostKeyChecking no' ${local_path} ${username}@${remote_ip}:${remote_dir}
     """
 }
 
@@ -208,12 +211,16 @@ def handleLog(String log_file){
     if (env.isUploadLog != null && env.isUploadLog == "true"){
         if (env.openEulerLogCreditType == "UserKey"){
             withCredentials([
-                file(credentialsId: openEulerLogRemoteId, variable: 'openEulerLogKey')
+                sshUserPrivateKey(credentialsId: openEulerLogRemoteId,
+                                  keyFileVariable: 'openEulerLogKey',
+                                  usernameVariable: 'openEulerLogKeyUser')
             ]){
                 def local_log_path = "${Config.AGENT}/${log_path}"
+                def log_user = openEulerLogKeyUser?.trim() ? openEulerLogKeyUser : openEulerLogRemoteUser
                 uploadLogWithKey(openEulerLogRemoteIP,
+                                openEulerLogRemotePort,
                                 openEulerLogRemoteDir,
-                                openEulerLogRemoteUser,
+                                log_user,
                                 openEulerLogKey,
                                 local_log_path)
             }
@@ -258,12 +265,16 @@ def handleAfterBuildImage(String image_name,
             def local_dir = "${Config.OEBUILD_DIR}/build/${image_name}/output/${image_date}/"
             if (env.openEulerImgCreditType == "UserKey"){
                 withCredentials([
-                    file(credentialsId: env.openEulerImgRemoteId, variable: 'openEulerImgKey')
+                    sshUserPrivateKey(credentialsId: env.openEulerImgRemoteId,
+                                      keyFileVariable: 'openEulerImgKey',
+                                      usernameVariable: 'openEulerImgKeyUser')
                 ]){
+                    def img_user = openEulerImgKeyUser?.trim() ? openEulerImgKeyUser : openEulerImgRemoteUser
                     uploadImageWithKey(
                         openEulerImgRemoteIP,
+                        openEulerImgRemotePort,
                         remote_dir,
-                        openEulerImgRemoteUser,
+                        img_user,
                         openEulerImgKey,
                         local_dir)
                 }

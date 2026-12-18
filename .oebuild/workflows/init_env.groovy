@@ -37,10 +37,10 @@ def init_environment(){
         env.openEulerLogRemoteUser = "root"
     }
     if (env.openEulerLogRemoteId == null || env.openEulerLogRemoteId == ""){
-        env.openEulerLogRemoteId = "AF-Logs-Node-secret"
+        env.openEulerLogRemoteId = "AF-Logs-Node-Key"
     }
     if (env.openEulerLogCreditType == null || env.openEulerLogCreditType == ""){
-        env.openEulerLogCreditType = "UserPwd"
+        env.openEulerLogCreditType = "UserKey"
     }
     if (env.openEulerLogRemoteDir == null || env.openEulerLogRemoteDir == ""){
         env.openEulerLogRemoteDir = "/data/logs/embedded-log"
@@ -62,10 +62,10 @@ def init_environment(){
         env.openEulerImgRemoteUser = "root"
     }
     if (env.openEulerImgRemoteId == null || env.openEulerImgRemoteId == ""){
-        env.openEulerImgRemoteId = "AF-Logs-Node-secret"
+        env.openEulerImgRemoteId = "AF-Logs-Node-Key"
     }
     if (env.openEulerImgCreditType == null || env.openEulerImgCreditType == ""){
-        env.openEulerImgCreditType = "UserPwd"
+        env.openEulerImgCreditType = "UserKey"
     }
     if (env.openEulerImgRemoteDir == null || env.openEulerImgRemoteDir == ""){
         env.openEulerImgRemoteDir = "/data/logs/packages/openEuler-24.03-LTS-Next"
