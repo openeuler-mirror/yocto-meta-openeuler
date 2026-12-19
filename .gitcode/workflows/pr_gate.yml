@@ -255,6 +255,29 @@ jobs:
           bash .gitcode/workflows/scripts/build_image.sh \
             aarch64 phytium
 
+  build_raspberrypi4_64:
+    name: Build raspberrypi4-64
+    needs: code_check
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+
+      - name: Point the build at the PR
+        id: pr
+        run: bash .gitcode/workflows/scripts/checkout_pr.sh
+
+      - name: Build raspberrypi4-64 image
+        if: ${{ steps.pr.outputs.code_changed != 'false' }}
+        run: |
+          set -e
+          echo "Building raspberrypi4-64..."
+          bash .gitcode/workflows/scripts/build_image.sh \
+            aarch64 raspberrypi4-64
+
   label_pr:
     name: Label PR
     needs:
@@ -266,6 +289,7 @@ jobs:
       - build_hieulerpi1
       - build_qemu_riscv64
       - build_phytium
+      - build_raspberrypi4_64
     # run even when a build failed, so every completed gate run leaves
     # exactly one of ci_successful / ci_failed on the PR
     if: always()
@@ -274,7 +298,7 @@ jobs:
       image: hub.oepkgs.net/openeuler-embedded/openeuler-ci-base:latest
     timeout-minutes: 10
     env:
-      GATE_JOB_RESULTS: ${{ needs.build_docs.result }},${{ needs.code_check.result }},${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }}
+      GATE_JOB_RESULTS: ${{ needs.build_docs.result }},${{ needs.code_check.result }},${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }},${{ needs.build_raspberrypi4_64.result }}
       # the PR number comes from the jobs that already resolved it;
       # separate variables avoid relying on || in expressions
       GATE_PR_NUMBER: ${{ needs.code_check.outputs.pr }}

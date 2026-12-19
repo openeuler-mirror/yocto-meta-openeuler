@@ -17,7 +17,7 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 |---|---|---|
 | 提交检查（commit_msg + commit_scope） | `code_check` | ~1 分钟；镜像 job 会等待它通过 |
 | 文档构建（Sphinx，`-W` 严格模式） | `build_docs` | ~30 秒（仅 PR 触及 docs 时执行） |
-| 六个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium） | `build_*` | 每个约 5~15 分钟；PR 只改 docs/.gitcode 时跳过；4 个 QEMU 目标构建成功后还会执行串口冒烟（约 +15~60 秒） |
+| 七个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium、raspberrypi4-64） | `build_*` | 每个约 5~15 分钟；PR 只改 docs/.gitcode 时跳过；4 个 QEMU 目标构建成功后还会执行串口冒烟（约 +15~60 秒） |
 | 结果标签（`ci_successful` / `ci_failed`） | `label_pr` | 全部 job 结束后 ~10 秒 |
 
 触发方式：PR open/update/reopen、PR 评论 `/retest`、页面手动 workflow_dispatch
@@ -33,7 +33,7 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 │   └── daily_targets.yaml          # 每日构建目标清单（必须在 workflows 外，见 §13.2）
 └── workflows/
     ├── README.md                   # 本文件
-    ├── pr_gate.yml                  # PR 门禁 workflow（9 个 job）
+    ├── pr_gate.yml                  # PR 门禁 workflow（10 个 job）
     ├── daily_build.yml              # 每日构建 workflow（见 §13）
     └── scripts/
         ├── checkout_pr.sh          # 两棵检出树：脚本用默认分支，PR 代码进 worktree；输出 pr
@@ -110,7 +110,7 @@ workflow 里配置 volumes**。共享目录必须在 runner 环境侧由运维�
 
 ### 3.4 其他已验证行为
 
-- 每个 job 是独立的 k8s pod，7 个 job 并行、互相隔离（`/tmp` 不共享）。
+- 每个 job 是独立的 k8s pod，10 个 job 并行、互相隔离（`/tmp` 不共享）。
 - 步骤脚本以 `bash -e` 执行；我们的脚本另设 `set -euo pipefail`。
 - `ATOMGIT_RUN_ID`（= `atomgit.run_id` 上下文）每次运行唯一，用于构建目录命名。
 - pod 首次在某节点运行时要拉约 1GiB 的 master_gcc 镜像（base/docs 更小），Pending 时间已明显降低。
@@ -514,8 +514,8 @@ git push <remote> <branch>:master
   cgroup OOM 导致静默失败。
 - **资源诊断默认关闭**：`GATE_RESOURCE_DIAG=1` 才输出，避免公开日志暴露
   runner 容量。
-- **yml 的 6 个构建 job 不抽公共脚本步骤**：GitCode Actions 无 YAML 锚点，
-  重复是刻意的；修改时注意 7 处同步（含 docs）。
+- **yml 的 7 个构建 job 不抽公共脚本步骤**：GitCode Actions 无 YAML 锚点，
+  重复是刻意的；修改时注意 8 处同步（含 docs）。
 - **QEMU 冒烟内嵌 build_image.sh**：镜像工作区是该 pod 的 `/tmp`，不跨 pod
   持久化；冒烟必须在 `build_image.sh` 删除 workspace 之前执行（§16）。采用
   pexpect 驱动串口而不是 SSH/TuxRun 容器（`pexpect` 缺失时运行时 pip 兜底），
@@ -697,7 +697,7 @@ ag workflow run openeuler/yocto-meta-openeuler docs_publish.yml \
 
 ### 15.2 镜像 job 的依赖与跳过
 
-- 6 个 `build_*` job 都声明 `needs: code_check`：commit 检查失败时镜像 job
+- 7 个 `build_*` job 都声明 `needs: code_check`：commit 检查失败时镜像 job
   按平台默认语义跳过，不会浪费数小时构建。
 - 每个 build job 的 Point 步骤声明 `id: pr`，Build 步骤带
   `if: ${{ steps.pr.outputs.code_changed != 'false' }}`。

@@ -4,7 +4,7 @@
 # Usage: build_image.sh <arch> <image_name> [--smoke]
 #   arch:       aarch64 / arm32 / x86-64 / riscv64
 #   image_name: qemu-aarch64 / qemu-arm32 / x86-64 / hieulerpi1 /
-#               qemu-riscv64 / phytium
+#               qemu-riscv64 / phytium / raspberrypi4-64
 #   --smoke:    boot the built QEMU image and run a quick serial smoke test
 #
 # Mirrors the Jenkins gate's buildTask/dynamicBuild: each run gets an

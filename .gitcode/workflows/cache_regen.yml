@@ -20,7 +20,7 @@
 #               at most eight after the seed; a stage starts only when
 #               the previous one has finished
 #
-# Target set: the six PR-gate targets (qemu-aarch64 is the seed) plus
+# Target set: the seven PR-gate targets (qemu-aarch64 is the seed) plus
 # the twelve daily targets. To cover one more target, copy a build_*
 # job into the last stage with fewer than eight jobs (or open a new
 # stage that needs the previous one) and append it to the report
@@ -197,6 +197,21 @@ jobs:
           set -e
           bash .gitcode/workflows/scripts/regen_build.sh aarch64 phytium
 
+  build_raspberrypi4_64:
+    name: Build raspberrypi4-64
+    needs: build_qemu_aarch64
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build raspberrypi4-64
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 raspberrypi4-64
+
   build_kp920:
     name: Build kp920
     needs: build_qemu_aarch64
@@ -214,7 +229,7 @@ jobs:
 
   build_ok3588:
     name: Build ok3588
-    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
       image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
@@ -229,7 +244,7 @@ jobs:
 
   build_ok3568:
     name: Build ok3568
-    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
       image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
@@ -244,7 +259,7 @@ jobs:
 
   build_ok_a40i:
     name: Build ok-a40i
-    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
       image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
@@ -259,7 +274,7 @@ jobs:
 
   build_visionfive2:
     name: Build visionfive2
-    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
       image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
@@ -274,7 +289,7 @@ jobs:
 
   build_hi3093:
     name: Build hi3093
-    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
       image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
@@ -289,7 +304,7 @@ jobs:
 
   build_3591rc:
     name: Build 3591rc
-    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920]
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
     runs-on: [self-hosted, embedded_master, x86, cpu=8]
     container:
       image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
@@ -379,7 +394,7 @@ jobs:
 
   report:
     name: Report regeneration
-    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_kp920, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc, build_hipico, build_ok3399, build_orangepi4_lts, build_orangepi5, build_roc_rk3588s_pc]
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc, build_hipico, build_ok3399, build_orangepi4_lts, build_orangepi5, build_roc_rk3588s_pc]
     if: always()
     runs-on: [self-hosted, embedded_master, x86, cpu=4]
     container:
@@ -390,7 +405,7 @@ jobs:
         uses: checkout
       - name: Summarize
         env:
-          GATE_REGEN_RESULTS: ${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }},${{ needs.build_kp920.result }},${{ needs.build_ok3588.result }},${{ needs.build_ok3568.result }},${{ needs.build_ok_a40i.result }},${{ needs.build_visionfive2.result }},${{ needs.build_hi3093.result }},${{ needs.build_3591rc.result }},${{ needs.build_hipico.result }},${{ needs.build_ok3399.result }},${{ needs.build_orangepi4_lts.result }},${{ needs.build_orangepi5.result }},${{ needs.build_roc_rk3588s_pc.result }}
+          GATE_REGEN_RESULTS: ${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }},${{ needs.build_raspberrypi4_64.result }},${{ needs.build_kp920.result }},${{ needs.build_ok3588.result }},${{ needs.build_ok3568.result }},${{ needs.build_ok_a40i.result }},${{ needs.build_visionfive2.result }},${{ needs.build_hi3093.result }},${{ needs.build_3591rc.result }},${{ needs.build_hipico.result }},${{ needs.build_ok3399.result }},${{ needs.build_orangepi4_lts.result }},${{ needs.build_orangepi5.result }},${{ needs.build_roc_rk3588s_pc.result }}
         run: |
           set -e
           rc=0
