@@ -178,6 +178,16 @@ python base_do_fetch:prepend() {
     bb.build.exec_func("do_openeuler_fetch", d)
 }
 
+# do_unpack copies the shared OPENEULER_SP_DIR repo directory without the
+# file.lock that serializes do_fetch (download_repo: rsync from the cache,
+# remote fetch, checkout and LFS checkout all rewrite that directory).
+# Concurrent builds sharing the source cache, or sibling recipes with the
+# same OPENEULER_LOCAL_NAME inside one build, then race the copy and
+# "cp -fpPRH <repo_dir> ." fails intermittently (first observed when the
+# fresh SP5 CI cache pool made every manifest repo clone on demand). Take
+# the same lock around do_unpack so the copy never overlaps a writer.
+do_unpack[lockfiles] = "${OPENEULER_SP_DIR}/openeuler/${OPENEULER_LOCAL_NAME}/file.lock"
+
 # fetch software packages from openeuler's repos first,
 # if failed, go to the original do_fetch defined in
 # base.bbclass
@@ -244,7 +254,11 @@ def download_repo(d, repo_dir, repo_url ,version = None):
         base_name = os.path.basename(repo_dir)
         cache_repo_dir = os.path.join(d.getVar('CACHE_SRC_DIR'), base_name)
         if os.path.exists(cache_repo_dir):
-            subprocess.run(f"rsync -a {cache_repo_dir}/ {repo_dir}/", shell=True)
+            # --delay-updates: stage the updated files in .~tmp~ and rename
+            # them into place at the very end, so a concurrent reader
+            # (do_unpack copying the shared repo dir) never sees a
+            # partially updated tree.
+            subprocess.run(f"rsync -a --delay-updates {cache_repo_dir}/ {repo_dir}/", shell=True)
 
     lock_file = os.path.join(repo_dir, "file.lock")
     lf = bb.utils.lockfile(lock_file, block=True)
