@@ -25,9 +25,11 @@ SRC_URI:raspberrypi4-64 = " \
 
 OPENEULER_LOCAL_NAME:raspberrypi4-64 = "kernel-${PV}-tag-rpi"
 S:raspberrypi4-64 = "${WORKDIR}/kernel-${PV}-tag-rpi"
-# the RPi kernel tree stays on its own tag, so its patches must come
-# from the matching src-openeuler packaging tag, not from src-kernel-6.6
-# which follows the mainline kernel6 packaging (rebased per baseline)
+# the RPi kernel tree (kernel-${PV}-tag-rpi) is pinned to its own tag,
+# so its patches (kernel6: 0000-raspberrypi-kernel.patch and the RPi RT
+# patch; 5.10: the tag-rpi packaging set) come from the matching
+# src-openeuler packaging tag, not from src-kernel-${PV}, which follows
+# the mainline kernel6 packaging rebased per baseline
 OPENEULER_REPO_NAMES:raspberrypi4-64 = " \
     kernel-${PV}-tag-rpi \
     src-kernel-${PV}-tag-rpi \
