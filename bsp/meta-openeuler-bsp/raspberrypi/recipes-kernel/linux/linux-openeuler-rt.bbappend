@@ -24,4 +24,21 @@ SRC_URI:append:raspberrypi4-64 = "\
     ', d)} \
 "
 
+# the zImage patch selection lives in linux-openeuler.bbappend, which
+# only matches the non-RT recipe (linux-openeuler.bb): the mainline
+# kernel6 zImage patch is refreshed per the kernel-6.6 baseline
+# (arch/arm64/Kconfig gained more trailing sources) and its context
+# does not exist in the tag-rpi tree, so the RT build on the RPi
+# machine must drop it and take the tag-matching variant itself,
+# mirroring what linux-openeuler.bbappend does for the non-RT build
+SRC_URI:remove:raspberrypi4-64 = " \
+    file://patches/${ARCH}/0001-kernel6.6-arm64-add-zImage-support-for-arm64.patch \
+    file://patches/${ARCH}/0001-arm64-add-zImage-support-for-arm64.patch \
+"
+SRC_URI:append:raspberrypi4-64 = " \
+    ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', ' \
+        file://patches/${ARCH}/0001-kernel6.6-arm64-add-zImage-support-for-arm64-tag-rpi.patch \
+    ', '', d)} \
+"
+
 require linux-openeuler-rpi.inc
