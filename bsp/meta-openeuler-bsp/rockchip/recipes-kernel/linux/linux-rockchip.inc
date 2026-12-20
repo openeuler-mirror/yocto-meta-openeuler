@@ -25,6 +25,15 @@ OPENEULER_KERNEL_CONFIG = "file://config/${SOC_FAMILY}/defconfig"
 # mkimg need use dtc command
 DEPENDS += "dtc-native"
 
+# the image packaging (mkimg) runs scripts/mkbootimg, whose legacy
+# "#!/usr/bin/env python" shebang fails in the compile task: bitbake
+# restricts PATH to the HOSTTOOLS whitelist, which provides python3 but
+# not the unversioned python. The script is python3 compatible, so point
+# it at the interpreter that is actually in the task PATH.
+do_configure:append() {
+    sed -i '1s|^#!/usr/bin/env python$|#!/usr/bin/env python3|' ${S}/scripts/mkbootimg
+}
+
 # Hack for rockchip style images incase you need boot.img
 python () {
     if not d.getVar('KERNEL_DEVICETREE'):
