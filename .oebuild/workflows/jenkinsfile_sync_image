@@ -11,12 +11,12 @@ pipeline {
                     INIT_ENV = load '.oebuild/workflows/init_env.groovy'
                     INIT_ENV.init_environment()
                 }
-                dir('/home/jenkins/agent'){
+                dir("${env.WORKSPACE}"){
                     script{
                         BUILD_COM.downloadEmbeddedCI(env.embeddedRemote, env.embeddedBranch)
                     }
                 }
-                dir('/home/jenkins/agent/embedded-ci'){
+                dir("${env.WORKSPACE}/embedded-ci"){
                     script{
                         for (arch in env.archList.split(" ")) {
                             def image_list = BUILD_COM.get_remote_images(env.baseImgUrl+"/"+arch+"/")
@@ -34,16 +34,16 @@ pipeline {
                                         def file_link = env.baseImgUrl+"/"+arch+"/"+image+".tar.gz"
                                         //下载压缩包
                                         sh """
-                                            rm -rf /home/jenkins/agent/upload
-                                            mkdir -p /home/jenkins/agent/upload
-                                            cd /home/jenkins/agent/upload
+                                            rm -rf ${env.WORKSPACE}/upload
+                                            mkdir -p ${env.WORKSPACE}/upload
+                                            cd ${env.WORKSPACE}/upload
                                             wget $file_link -q
                                             tar zxf `basename $file_link`
                                             rm -f `basename $file_link`
                                         """
                                         def image_name = image.split("/")[0]
                                         def remote_dir = env.openEulerImgRemoteDir+"/${arch}/${image_name}"
-                                        def local_dir = "/home/jenkins/agent/upload"
+                                        def local_dir = "${env.WORKSPACE}/upload"
                                         BUILD_COM.uploadImageWithKey(
                                             openEulerImgRemoteIP,
                                             openEulerImgRemotePort,
@@ -51,7 +51,7 @@ pipeline {
                                             openEulerImgRemoteUser,
                                             openEulerImgKey,
                                             local_dir)
-                                        sh "rm -rf /home/jenkins/agent/upload"
+                                        sh "rm -rf ${env.WORKSPACE}/upload"
                                     }
                                 }
                             }
