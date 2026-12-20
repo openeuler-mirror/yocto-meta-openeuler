@@ -29,11 +29,8 @@ pipeline {
                                 // 检查远程目录是否存在
                                 if (BUILD_COM.remote_address_exists(env.targetImgUrl+"/"+arch+"/"+image) == "no"){
                                     withCredentials([
-                                        sshUserPrivateKey(credentialsId: env.openEulerImgRemoteId,
-                                                          keyFileVariable: 'openEulerImgKey',
-                                                          usernameVariable: 'openEulerImgKeyUser')
+                                        file(credentialsId: env.openEulerImgRemoteId, variable: 'openEulerImgKey')
                                     ]){
-                                        def img_user = openEulerImgKeyUser?.trim() ? openEulerImgKeyUser : openEulerImgRemoteUser
                                         def file_link = env.baseImgUrl+"/"+arch+"/"+image+".tar.gz"
                                         //下载压缩包
                                         sh """
@@ -51,7 +48,7 @@ pipeline {
                                             openEulerImgRemoteIP,
                                             openEulerImgRemotePort,
                                             remote_dir,
-                                            img_user,
+                                            openEulerImgRemoteUser,
                                             openEulerImgKey,
                                             local_dir)
                                         sh "rm -rf /home/jenkins/agent/upload"
