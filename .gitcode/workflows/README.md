@@ -523,14 +523,14 @@ git push <remote> <branch>:master
 
 ## 13. 每日构建（daily build）
 
-每天 22:00（Asia/Shanghai）为固定板卡构建**基础镜像**（只 `openeuler-image`，
+每天 22:05（Asia/Shanghai）为固定板卡构建**基础镜像**（只 `openeuler-image`，
 生成器会去掉 `do_populate_sdk`），失败时提一个 issue；也可手动触发做单目标调试。
 
 ### 13.1 触发
 
 | 触发 | 说明 |
 | --- | --- |
-| `schedule: '0 22 * * *'` | 平台按 **UTC+8** 解释 cron（2026-11-27 用一对错 8 小时的探针实测，只有 `19 10` 那条在 02:19 UTC 触发），即每天北京时间 22:00（14:00 UTC） |
+| `schedule: '5 22 * * *'` | 平台按 **UTC+8** 解释 cron（2026-11-27 用一对错 8 小时的探针实测，只有 `19 10` 那条在 02:19 UTC 触发），即每天北京时间 22:05（14:05 UTC）；与 docs_publish 错开分钟，避免平台在同一 cron 分钟只触发其中一个定时 workflow |
 | `workflow_dispatch` + `inputs.targets` | 逗号分隔子集，留空 = 清单里所有 `enabled` 目标 |
 | `workflow_dispatch` + `inputs.create_issue` | 默认 `true`；调试时填 `false`，失败也不提 issue |
 
@@ -616,7 +616,7 @@ builds:
 
 ## 14. 文档发布（docs publish）
 
-`docs_publish.yml` 每天 22:00（Asia/Shanghai，与日构建同一时间窗）触发一次，
+`docs_publish.yml` 每天 22:40（Asia/Shanghai，与日构建错开分钟，避免同一 cron 分钟的触发竞争）触发一次，
 先判断文档是否有变化，有变化才构建并覆盖 `gitee_pages` 分支；也可页面手动触发。
 文档发布设施每天自行同步 `gitee_pages`，本工作流不负责发布设施。
 
@@ -833,8 +833,8 @@ SSH 验证或接入 TuxRun/OEQA，需要确保 CI 镜像包含 `ssh`/`scp` 客�
 ## 17. 定时任务的仓库守卫（repo guard）
 
 `schedule` 是仓库级的：同一份 workflow YAML 一旦存在于某个仓库的默认分支，
-平台就会在该仓库注册并触发定时运行。上游上线后，测试仓和 fork 都会继续在
-22:00 触发，与上游的文档发布和日构建冲突（重复构建、重复 issue、共享缓存
+平台就会在该仓库注册并触发定时运行。上游上线后，测试仓和 fork 都会继续按
+同一 cron 触发，与上游的日构建和文档发布冲突（重复构建、重复 issue、共享缓存
 争用）。因此定时入口统一加仓库守卫：
 
 - 实现：`.gitcode/workflows/scripts/repo_guard.sh`。
