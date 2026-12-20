@@ -17,16 +17,19 @@ SRC_URI:remove:raspberrypi4-64 = " \
         'file://fix-link-error-unknown-argument.patch file://fix-out-of-range-error.patch', d)} \
     "
 
-# mainline kernel6 tree (kernel-6.6, 180.0.0): entry.S carries the .ifc
-# conversion upstream, but the tlbip/tlbid code needs the clang-specific
-# preamble and Kconfig fixes
+# mainline kernel6 tree (kernel-6.6): entry.S carries the .ifc
+# conversion upstream, but the tlbip code needs the clang-specific
+# preamble. Upstream now makes ARM64_TLBID depend on ACPI itself
+# (arm64: Kconfig commit in the 6.6.0-189 baseline), so the former
+# fix-tlbid-acpi-dependency.patch is obsolete and would only fail to
+# apply against the updated Kconfig.
 SRC_URI:append:aarch64 = " \
-    ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', ' file://fix-tlbip-tlb-rmi-extension.patch file://fix-tlbid-acpi-dependency.patch', '', d)} \
+    ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', ' file://fix-tlbip-tlb-rmi-extension.patch', '', d)} \
     "
 
-# RPi kernel6 tree (kernel-6.6-tag-rpi) predates both: entry.S still
-# uses .if string compares while there is no tlbip/tlbid code at all
-SRC_URI:remove:raspberrypi4-64 = "file://fix-tlbip-tlb-rmi-extension.patch file://fix-tlbid-acpi-dependency.patch"
+# RPi kernel6 tree (kernel-6.6-tag-rpi) predates this: entry.S still
+# uses .if string compares while there is no tlbip code at all
+SRC_URI:remove:raspberrypi4-64 = "file://fix-tlbip-tlb-rmi-extension.patch"
 SRC_URI:append:raspberrypi4-64 = " \
     ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', ' file://fix-asm-ifc-string-compare-rpi.patch', '', d)} \
     "
