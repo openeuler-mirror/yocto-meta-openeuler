@@ -1,0 +1,486 @@
+From 67ecfbcd03089321e070d92c08a8996dc1d9bc24 Mon Sep 17 00:00:00 2001
+From: Wayne Ren <renwei@kylinos.cn>
+Date: Sun, 1 Nov 2026 20:26:46 +0800
+Subject: [PATCH 3/8] oee: add qemu cortex-a53 remote variant for mcs
+
+The remote variant boots the openamp_rsc_table sample at 0x7a000000
+inside the 64M client_os_reserved region of the MCS device tree and
+shares 1M at 0x70000000 with the Linux master, matching the dma node
+in qemuboot-mcs-dtb. The resource table section and an ic iallu based
+flush are needed for micad to discover and load the firmware.
+
+Shell_rpmsg owns rpmsg-tty on this variant, so gate the sample echo
+thread behind a new Kconfig and disable it in the board conf.
+
+mcs_km controls the remote through reserved[0] of the resource table: it
+writes CPU_OFF before a notify and polls until the CPU is off, and
+writes SYSTEM_RESET when the master reattaches to a running remote.
+React to both statuses in the sample: power the CPU off through PSCI
+from a work item, and reset the virtqueue indices and clear the flushed
+reserved[0] so the master can restore the resource table. Gate the code
+behind OPENAMP_RSC_TABLE_MCS_CTRL and enable it on the qemu remote
+variant, whose PSCI node provides the hvc based cpu off call.
+
+The RPMsg shell backend uses rpmsg_trysend() unless blocking TX is
+enabled. When the host has not yet returned the previous TX buffers,
+trysend fails and z_shell_write() drops the rest of the output, which
+truncates both the echo and the answer of a pasted command. Enable
+SHELL_BACKEND_RPMSG_FORCE_TX_BLOCKING_MODE on the qemu remote variant so
+the shell thread waits for a free buffer instead.
+
+Co-Authored-By: DeepSeek-Flash
+Signed-off-by: Wayne Ren <renwei@kylinos.cn>
+---
+ boards/qemu/cortex_a53/board.yml              |   1 +
+ ...qemu_cortex_a53_qemu_cortex_a53_remote.dts |  59 ++++++++++
+ ...ortex_a53_qemu_cortex_a53_remote_defconfig |  35 ++++++
+ include/zephyr/arch/arm64/cache.h             |   8 +-
+ .../ipc/openamp_rsc_table/CMakeLists.txt      |   6 +-
+ samples/subsys/ipc/openamp_rsc_table/Kconfig  |  27 +++++
+ ...emu_cortex_a53_qemu_cortex_a53_remote.conf |  17 +++
+ .../ipc/openamp_rsc_table/src/main_remote.c   | 105 ++++++++++++++++++
+ soc/arm/qemu_cortex_a53/CMakeLists.txt        |   4 +
+ soc/arm/qemu_cortex_a53/rsc_table_linker.ld   |  13 +++
+ 10 files changed, 273 insertions(+), 2 deletions(-)
+ create mode 100644 boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_remote.dts
+ create mode 100644 boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_remote_defconfig
+ create mode 100644 samples/subsys/ipc/openamp_rsc_table/Kconfig
+ create mode 100644 samples/subsys/ipc/openamp_rsc_table/boards/qemu_cortex_a53_qemu_cortex_a53_remote.conf
+ create mode 100644 soc/arm/qemu_cortex_a53/rsc_table_linker.ld
+
+diff --git a/boards/qemu/cortex_a53/board.yml b/boards/qemu/cortex_a53/board.yml
+index d096f5495..a711ea37a 100644
+--- a/boards/qemu/cortex_a53/board.yml
++++ b/boards/qemu/cortex_a53/board.yml
+@@ -7,3 +7,4 @@ board:
+     variants:
+     - name: smp
+     - name: xip
++    - name: remote
+diff --git a/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_remote.dts b/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_remote.dts
+new file mode 100644
+index 000000000..34a0885af
+--- /dev/null
++++ b/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_remote.dts
+@@ -0,0 +1,59 @@
++/*
++ * Copyright (c) 2019 Carlo Caione <ccaione@baylibre.com>
++ * Copyright (c) 2026 openEuler Embedded
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++/dts-v1/;
++#include <arm64/qemu/qemu-virt-a53.dtsi>
++#include <zephyr/dt-bindings/memory-attr/memory-attr.h>
++#include <zephyr/dt-bindings/memory-attr/memory-attr-arm64.h>
++
++/ {
++	model = "QEMU Cortex-A53 (MCS remote)";
++	compatible = "qemu,arm-cortex-a53";
++
++	psci {
++		compatible = "arm,psci-0.2";
++		method = "hvc";
++	};
++
++	chosen {
++		zephyr,sram = &sram1;
++		/* uart0 is shared with Linux, the rpmsg shell is the console */
++		zephyr,console = &uart0;
++		zephyr,flash = &flash0;
++		zephyr,ipc = &ipm_gic_sgi0;
++		zephyr,ipc_shm = &ipc_shm0;
++	};
++
++	ipm_gic_sgi0: ipm {
++		compatible = "arm,gic-sgi";
++		status = "okay";
++	};
++
++	soc {
++		/*
++		 * DMA memory reserved by Linux (client_os-dma-memory). It must
++		 * match the reserved-memory node in the Linux device tree.
++		 */
++		ipc_shm0: memory@70000000 {
++			compatible = "zephyr,memory-region", "mmio-sram";
++			reg = <0x0 0x70000000 0x0 0x100000>;
++			zephyr,memory-region = "IPC_SHM";
++			zephyr,memory-attr = <DT_MEM_ARM64_MMU_NORMAL>;
++		};
++
++		/* Subset of client_os_reserved@7a000000 used by the firmware. */
++		sram1: memory@7a000000 {
++			compatible = "mmio-sram";
++			reg = <0x0 0x7a000000 0x0 DT_SIZE_M(10)>;
++		};
++	};
++};
++
++&uart0 {
++	status = "okay";
++	current-speed = <115200>;
++};
+diff --git a/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_remote_defconfig b/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_remote_defconfig
+new file mode 100644
+index 000000000..39f81e0fd
+--- /dev/null
++++ b/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_remote_defconfig
+@@ -0,0 +1,35 @@
++# Copyright (c) 2019 Carlo Caione <ccaione@baylibre.com>
++# Copyright (c) 2026 openEuler Embedded
++# SPDX-License-Identifier: Apache-2.0
++
++CONFIG_ARM_ARCH_TIMER=y
++CONFIG_QEMU_ICOUNT=n
++
++# Cache management
++CONFIG_CACHE_MANAGEMENT=y
++
++# Enable UART driver
++CONFIG_SERIAL=y
++
++# Enable console
++CONFIG_CONSOLE=y
++# no early console, the RPMsg shell is used instead
++CONFIG_BOOT_BANNER=n
++CONFIG_EARLY_CONSOLE=n
++CONFIG_UART_CONSOLE=y
++CONFIG_PRINTK=n
++
++# to use remote, must be in Non-Secure world
++CONFIG_ARMV8_A_NS=y
++
++# support psci ops
++CONFIG_PM_CPU_OPS=y
++
++# OpenAMP slave, notified through a GIC SGI doorbell
++CONFIG_OPENAMP=y
++CONFIG_OPENAMP_MASTER=n
++CONFIG_OPENAMP_WITH_DCACHE=y
++CONFIG_IPM=y
++CONFIG_IPM_GIC_SGI=y
++CONFIG_OPENAMP_RSC_TABLE=y
++CONFIG_OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF=8
+diff --git a/include/zephyr/arch/arm64/cache.h b/include/zephyr/arch/arm64/cache.h
+index b1b9da05e..9f840572c 100644
+--- a/include/zephyr/arch/arm64/cache.h
++++ b/include/zephyr/arch/arm64/cache.h
+@@ -307,7 +307,13 @@ static ALWAYS_INLINE size_t arch_icache_line_size_get(void)
+  */
+ static ALWAYS_INLINE int arch_icache_flush_all(void)
+ {
+-	return -ENOTSUP;
++	/* Invalidate the whole instruction cache of the current PE. */
++	__asm__ volatile ("ic iallu" ::: "memory");
++
++	barrier_dsync_fence_full();
++	barrier_isync_fence_full();
++
++	return 0;
+ }
+ 
+ static ALWAYS_INLINE int arch_icache_invd_all(void)
+diff --git a/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt b/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
+index a3d17632a..50baaf11e 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
++++ b/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
+@@ -10,4 +10,8 @@ project(openamp_rsc_table_remote)
+ 
+ target_include_directories(app PRIVATE ${LIBMETAL_INCLUDE_DIR} ${OPENAMP_INCLUDE_DIR} ${PLATFORM_DIR})
+ 
+-target_sources(app PRIVATE src/main_remote.c src/ram_log_backend.c)
++target_sources(app PRIVATE src/main_remote.c)
++if(CONFIG_LOG)
++  # RAM log backend used on boards without a hardware console.
++  target_sources(app PRIVATE src/ram_log_backend.c)
++endif()
+diff --git a/samples/subsys/ipc/openamp_rsc_table/Kconfig b/samples/subsys/ipc/openamp_rsc_table/Kconfig
+new file mode 100644
+index 000000000..75e42c39c
+--- /dev/null
++++ b/samples/subsys/ipc/openamp_rsc_table/Kconfig
+@@ -0,0 +1,27 @@
++# Copyright (c) 2026 openEuler Embedded contributors
++#
++# SPDX-License-Identifier: Apache-2.0
++
++config OPENAMP_RSC_TABLE_TTY_ECHO
++	bool "RPMsg TTY echo endpoint"
++	default y
++	depends on OPENAMP
++	help
++	  Create an RPMsg endpoint named "rpmsg-tty" that echoes every
++	  received message back to the sender.
++
++	  Disable this when another component, for example the RPMsg shell
++	  backend, already registers an endpoint with the same service name.
++
++config OPENAMP_RSC_TABLE_MCS_CTRL
++	bool "Handle MCS baremetal control IPIs"
++	depends on OPENAMP
++	help
++	  React to the CPU off and reset status values the Linux MCS master
++	  writes into the resource table before it kicks the remote: power the
++	  CPU off through PSCI, or reset the virtqueues when the master
++	  reattaches to an already running remote.
++
++	  Enable this when the firmware runs under mcs_km.
++
++source "Kconfig.zephyr"
+diff --git a/samples/subsys/ipc/openamp_rsc_table/boards/qemu_cortex_a53_qemu_cortex_a53_remote.conf b/samples/subsys/ipc/openamp_rsc_table/boards/qemu_cortex_a53_qemu_cortex_a53_remote.conf
+new file mode 100644
+index 000000000..53c15f3b9
+--- /dev/null
++++ b/samples/subsys/ipc/openamp_rsc_table/boards/qemu_cortex_a53_qemu_cortex_a53_remote.conf
+@@ -0,0 +1,17 @@
++# The RPMsg shell backend owns the "rpmsg-tty" service name on this board,
++# so the sample's own TTY echo endpoint must stay disabled.
++CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO=n
++
++# Keep the RPMsg shell out of the logging path. Logging from interrupt
++# context would call rpmsg_send() and block on the OpenAMP mutex.
++CONFIG_SHELL_RPMSG_INIT_LOG_LEVEL_NONE=y
++
++# Without blocking TX the backend drops shell output as soon as the host has
++# not yet returned the previous TX buffers, truncating fast command output.
++CONFIG_SHELL_BACKEND_RPMSG_FORCE_TX_BLOCKING_MODE=y
++
++CONFIG_HEAP_MEM_POOL_SIZE=4096
++
++# mcs_km asks the remote to power itself off or reset its virtqueues
++# through the resource table before sending an IPI.
++CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL=y
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+index c4918630b..15283e3a4 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
++++ b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+@@ -12,6 +12,11 @@
+ 
+ #include <zephyr/drivers/ipm.h>
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL)
++#include <zephyr/cache.h>
++#include <zephyr/drivers/pm_cpu_ops.h>
++#endif
++
+ #include <openamp/open_amp.h>
+ #include <metal/sys.h>
+ #include <metal/io.h>
+@@ -50,11 +55,15 @@ LOG_MODULE_REGISTER(openamp_rsc_table);
+ 
+ K_THREAD_STACK_DEFINE(thread_mng_stack, APP_TASK_STACK_SIZE);
+ K_THREAD_STACK_DEFINE(thread_rp__client_stack, APP_TASK_STACK_SIZE);
++#if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ K_THREAD_STACK_DEFINE(thread_tty_stack, APP_TTY_TASK_STACK_SIZE);
++#endif
+ 
+ static struct k_thread thread_mng_data;
+ static struct k_thread thread_rp__client_data;
++#if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ static struct k_thread thread_tty_data;
++#endif
+ 
+ static const struct device *const ipm_handle =
+ 	DEVICE_DT_GET(DT_CHOSEN(zephyr_ipc));
+@@ -82,20 +91,103 @@ static char rx_sc_msg[20];  /* should receive "Hello world!" */
+ static struct rpmsg_endpoint sc_ept;
+ static struct rpmsg_rcv_msg sc_msg = {.data = rx_sc_msg};
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ #define TTY_MSG_QUEUE_SIZE 4
+ 
+ static struct rpmsg_endpoint tty_ept;
+ static struct rpmsg_rcv_msg tty_msg_queue[TTY_MSG_QUEUE_SIZE];
+ static unsigned int tty_msg_head;
+ static unsigned int tty_msg_tail;
++#endif
+ 
+ static K_SEM_DEFINE(data_sem, 0, 1);
+ static K_SEM_DEFINE(data_sc_sem, 0, 1);
++#if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ static K_SEM_DEFINE(data_tty_sem, 0, TTY_MSG_QUEUE_SIZE);
++#endif
++
++#if defined(CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL)
++/* Status values the Linux MCS master writes into the resource table before
++ * it kicks the remote with an IPI.
++ */
++#define MCS_CPU_OFF_STATUS	0x84000002U
++#define MCS_SYSTEM_RESET_STATUS	0x84000009U
++
++static struct k_work mcs_cpu_off_work;
++static struct k_work mcs_reset_work;
++
++static void mcs_reset_vq(void)
++{
++	if (rvdev.svq != NULL) {
++		/* For svq, make every descriptor available again. */
++		rvdev.svq->vq_free_cnt = rvdev.svq->vq_nentries;
++		rvdev.svq->vq_queued_cnt = 0;
++		rvdev.svq->vq_desc_head_idx = 0;
++		rvdev.svq->vq_available_idx = 0;
++		rvdev.svq->vq_used_cons_idx = 0;
++	}
++
++	if (rvdev.rvq != NULL) {
++		/* The host reset its tx queue, so mirror it on the rx queue. */
++		rvdev.rvq->vq_available_idx = 0;
++		rvdev.rvq->vq_used_cons_idx = 0;
++		rvdev.rvq->vq_ring.used->idx = 0;
++		rvdev.rvq->vq_ring.avail->idx = 0;
++		sys_cache_data_flush_range(&rvdev.rvq->vq_ring.used->idx,
++					   sizeof(rvdev.rvq->vq_ring.used->idx));
++		sys_cache_data_flush_range(&rvdev.rvq->vq_ring.avail->idx,
++					   sizeof(rvdev.rvq->vq_ring.avail->idx));
++	}
++}
++
++static void mcs_cpu_off_work_handler(struct k_work *work)
++{
++	ARG_UNUSED(work);
++
++	pm_cpu_off();
++}
++
++static void mcs_reset_work_handler(struct k_work *work)
++{
++	struct fw_resource_table *rsc = rsc_table;
++
++	ARG_UNUSED(work);
++
++	mcs_reset_vq();
++
++	/* Tell the master the reinitialisation is done. */
++	if (rsc != NULL) {
++		rsc->hdr.reserved[0] = 0;
++		sys_cache_data_flush_range(&rsc->hdr.reserved[0],
++					   sizeof(rsc->hdr.reserved[0]));
++	}
++}
++#endif /* CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL */
+ 
+ static void platform_ipm_callback(const struct device *dev, void *context,
+ 				  uint32_t id, volatile void *data)
+ {
++#if defined(CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL)
++	struct fw_resource_table *rsc = rsc_table;
++	uint32_t status;
++
++	if (rsc != NULL) {
++		sys_cache_data_invd_range(&rsc->hdr.reserved[0],
++					  sizeof(rsc->hdr.reserved[0]));
++		status = rsc->hdr.reserved[0];
++
++		if (status == MCS_CPU_OFF_STATUS) {
++			k_work_submit(&mcs_cpu_off_work);
++			return;
++		}
++
++		if (status == MCS_SYSTEM_RESET_STATUS) {
++			k_work_submit(&mcs_reset_work);
++			return;
++		}
++	}
++#endif
++
+ 	LOG_DBG("%s: msg received from mb %d", __func__, id);
+ 	k_sem_give(&data_sem);
+ }
+@@ -110,6 +202,7 @@ static int rpmsg_recv_cs_callback(struct rpmsg_endpoint *ept, void *data,
+ 	return RPMSG_SUCCESS;
+ }
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ static int rpmsg_recv_tty_callback(struct rpmsg_endpoint *ept, void *data,
+ 				   size_t len, uint32_t src, void *priv)
+ {
+@@ -138,6 +231,7 @@ static int rpmsg_recv_tty_callback(struct rpmsg_endpoint *ept, void *data,
+ 
+ 	return RPMSG_SUCCESS;
+ }
++#endif /* CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO */
+ 
+ static void receive_message(unsigned char **msg, unsigned int *len)
+ {
+@@ -196,6 +290,11 @@ int platform_init(void)
+ 
+ 	ipm_register_callback(ipm_handle, platform_ipm_callback, NULL);
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL)
++	k_work_init(&mcs_cpu_off_work, mcs_cpu_off_work_handler);
++	k_work_init(&mcs_reset_work, mcs_reset_work_handler);
++#endif
++
+ 	status = ipm_set_enabled(ipm_handle, 1);
+ 	if (status) {
+ 		LOG_ERR("ipm_set_enabled failed");
+@@ -300,6 +399,7 @@ task_end:
+ 	LOG_INF("OpenAMP Linux sample client responder ended");
+ }
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ void app_rpmsg_tty(void *arg1, void *arg2, void *arg3)
+ {
+ 	ARG_UNUSED(arg1);
+@@ -347,6 +447,7 @@ void app_rpmsg_tty(void *arg1, void *arg2, void *arg3)
+ task_end:
+ 	LOG_INF("OpenAMP Linux TTY responder ended");
+ }
++#endif /* CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO */
+ 
+ void rpmsg_mng_task(void *arg1, void *arg2, void *arg3)
+ {
+@@ -382,7 +483,9 @@ void rpmsg_mng_task(void *arg1, void *arg2, void *arg3)
+ 
+ 	/* start the rpmsg clients */
+ 	k_sem_give(&data_sc_sem);
++#if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ 	k_sem_give(&data_tty_sem);
++#endif
+ 
+ 	while (1) {
+ 		receive_message(&msg, &len);
+@@ -403,8 +506,10 @@ int main(void)
+ 	k_thread_create(&thread_rp__client_data, thread_rp__client_stack, APP_TASK_STACK_SIZE,
+ 			app_rpmsg_client_sample,
+ 			NULL, NULL, NULL, K_PRIO_COOP(7), 0, K_NO_WAIT);
++#if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ 	k_thread_create(&thread_tty_data, thread_tty_stack, APP_TTY_TASK_STACK_SIZE,
+ 			app_rpmsg_tty,
+ 			NULL, NULL, NULL, K_PRIO_COOP(7), 0, K_NO_WAIT);
++#endif
+ 	return 0;
+ }
+diff --git a/soc/arm/qemu_cortex_a53/CMakeLists.txt b/soc/arm/qemu_cortex_a53/CMakeLists.txt
+index 887636d86..e8a51acc6 100644
+--- a/soc/arm/qemu_cortex_a53/CMakeLists.txt
++++ b/soc/arm/qemu_cortex_a53/CMakeLists.txt
+@@ -4,3 +4,7 @@
+ zephyr_include_directories(.)
+ 
+ set(SOC_LINKER_SCRIPT ${ZEPHYR_BASE}/include/zephyr/arch/arm64/scripts/linker.ld CACHE INTERNAL "")
++
++if(CONFIG_OPENAMP_RSC_TABLE)
++  zephyr_linker_sources(DATA_SECTIONS rsc_table_linker.ld)
++endif()
+diff --git a/soc/arm/qemu_cortex_a53/rsc_table_linker.ld b/soc/arm/qemu_cortex_a53/rsc_table_linker.ld
+new file mode 100644
+index 000000000..f4abd3485
+--- /dev/null
++++ b/soc/arm/qemu_cortex_a53/rsc_table_linker.ld
+@@ -0,0 +1,13 @@
++/*
++ * Copyright (c) 2023, openEuler Embedded
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++SECTION_PROLOGUE(.resource_table,, SUBALIGN(4))
++{
++	_resource_table_start = .;
++	KEEP(*(.resource_table*))
++	_resource_table_end = .;
++} GROUP_LINK_IN(ROMABLE_REGION)
++_resource_tables_size = _resource_table_end - _resource_table_start;

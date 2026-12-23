@@ -1,0 +1,288 @@
+From 92030dbc32c4a5a7d18762b3d4cb4ddcfb2a1360 Mon Sep 17 00:00:00 2001
+From: Wayne Ren <renwei@kylinos.cn>
+Date: Sun, 1 Nov 2026 19:05:23 +0800
+Subject: [PATCH 2/8] oee: add GIC SGI IPM driver and slave GIC init
+
+The MCS baremetal remote core talks to the Linux master through SGI 7,
+which maps to the mcs_km IPI_MCS=8 virq. Add a GIC SGI based IPM driver
+and guard distributor init so a slave-only OpenAMP build leaves the
+distributor owned by Linux.
+
+Slave detection must test OPENAMP_MASTER because OPENAMP_SLAVE defaults
+to y, otherwise the guard would also skip init for master builds.
+
+Co-Authored-By: DeepSeek-Flash
+Signed-off-by: Wayne Ren <renwei@kylinos.cn>
+---
+ drivers/interrupt_controller/intc_gic.c   |  12 +-
+ drivers/interrupt_controller/intc_gicv3.c |  10 +-
+ drivers/ipm/CMakeLists.txt                |   1 +
+ drivers/ipm/Kconfig                       |  19 +++
+ drivers/ipm/ipm_gic_sgi.c                 | 156 ++++++++++++++++++++++
+ dts/bindings/ipm/arm,gic-sgi.yaml         |   8 ++
+ 6 files changed, 203 insertions(+), 3 deletions(-)
+ create mode 100644 drivers/ipm/ipm_gic_sgi.c
+ create mode 100644 dts/bindings/ipm/arm,gic-sgi.yaml
+
+diff --git a/drivers/interrupt_controller/intc_gic.c b/drivers/interrupt_controller/intc_gic.c
+index 6571f68cc..fff556d84 100644
+--- a/drivers/interrupt_controller/intc_gic.c
++++ b/drivers/interrupt_controller/intc_gic.c
+@@ -361,8 +361,16 @@ static void gic_cpu_init(void)
+  */
+ int arm_gic_init(const struct device *dev)
+ {
+-	/* Init of Distributor interface registers */
+-	gic_dist_init();
++	/*
++	 * A slave-only OpenAMP instance shares the GIC with the host OS,
++	 * which owns the distributor. Only the CPU interface may be
++	 * initialized here, otherwise the host's distributor configuration
++	 * gets overwritten.
++	 */
++	if (!(IS_ENABLED(CONFIG_OPENAMP) && !IS_ENABLED(CONFIG_OPENAMP_MASTER))) {
++		/* Init of Distributor interface registers */
++		gic_dist_init();
++	}
+ 
+ 	/* Init CPU interface registers */
+ 	gic_cpu_init();
+diff --git a/drivers/interrupt_controller/intc_gicv3.c b/drivers/interrupt_controller/intc_gicv3.c
+index 77b77bb1d..c234da35f 100644
+--- a/drivers/interrupt_controller/intc_gicv3.c
++++ b/drivers/interrupt_controller/intc_gicv3.c
+@@ -768,7 +768,15 @@ static void __arm_gic_init(void)
+ 
+ int arm_gic_init(const struct device *dev)
+ {
+-	gicv3_dist_init();
++	/*
++	 * A slave-only OpenAMP instance shares the GIC with the host OS,
++	 * which owns the distributor. Only the CPU interface may be
++	 * initialized here, otherwise the host's distributor configuration
++	 * gets overwritten.
++	 */
++	if (!(IS_ENABLED(CONFIG_OPENAMP) && !IS_ENABLED(CONFIG_OPENAMP_MASTER))) {
++		gicv3_dist_init();
++	}
+ 
+ 	__arm_gic_init();
+ 
+diff --git a/drivers/ipm/CMakeLists.txt b/drivers/ipm/CMakeLists.txt
+index 01af8c1c1..6d98ecf3a 100644
+--- a/drivers/ipm/CMakeLists.txt
++++ b/drivers/ipm/CMakeLists.txt
+@@ -8,6 +8,7 @@ zephyr_library_sources_ifdef(CONFIG_USERSPACE ipm_handlers.c)
+ 
+ # zephyr-keep-sorted-start
+ zephyr_library_sources_ifdef(CONFIG_ESP32_SOFT_IPM ipm_esp32.c)
++zephyr_library_sources_ifdef(CONFIG_IPM_GIC_SGI ipm_gic_sgi.c)
+ zephyr_library_sources_ifdef(CONFIG_IPM_IMX ipm_imx.c)
+ zephyr_library_sources_ifdef(CONFIG_IPM_IVSHMEM ipm_ivshmem.c)
+ zephyr_library_sources_ifdef(CONFIG_IPM_MBOX ipm_mbox.c)
+diff --git a/drivers/ipm/Kconfig b/drivers/ipm/Kconfig
+index c0c0c363b..0a482f939 100644
+--- a/drivers/ipm/Kconfig
++++ b/drivers/ipm/Kconfig
+@@ -63,6 +63,25 @@ config XLNX_IPI
+ 	  Inter Processor Interrupt driver for AMD-Xilinx
+ 	  platforms such as ZynqMP Ultrascale+.
+ 
++config IPM_GIC_SGI
++	bool "ARM GIC SGI driver"
++	depends on GIC
++	help
++	  Use an ARM GIC software generated interrupt (SGI) as an IPM
++	  channel.
++
++if IPM_GIC_SGI
++
++config IPM_GIC_SGI_INTNO
++	int "Interrupt number of the SGI used for IPM"
++	range 6 7
++	default 7
++	help
++	  The interrupt number of the SGI used for IPM. It must match the
++	  SGI used by the host side for remoteproc/IPI notifications.
++
++endif # IPM_GIC_SGI
++
+ config IPM_MBOX
+ 	bool "IPM over MBOX driver"
+ 	default y
+diff --git a/drivers/ipm/ipm_gic_sgi.c b/drivers/ipm/ipm_gic_sgi.c
+new file mode 100644
+index 000000000..cffd10131
+--- /dev/null
++++ b/drivers/ipm/ipm_gic_sgi.c
+@@ -0,0 +1,156 @@
++/*
++ * Copyright (c) 2022 openEuler
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#define DT_DRV_COMPAT arm_gic_sgi
++
++#include <errno.h>
++#include <zephyr/device.h>
++#include <zephyr/kernel.h>
++#include <zephyr/irq.h>
++#include <zephyr/arch/arm64/cpu.h>
++#include <zephyr/drivers/ipm.h>
++#include <zephyr/drivers/interrupt_controller/gic.h>
++
++#include <zephyr/logging/log.h>
++LOG_MODULE_REGISTER(ipm_gic_sgi, CONFIG_IPM_LOG_LEVEL);
++
++/* Slave-only OpenAMP builds run next to a host that owns the GIC. */
++#define GIC_SGI_OPENAMP_SLAVE_ONLY \
++	(IS_ENABLED(CONFIG_OPENAMP) && !IS_ENABLED(CONFIG_OPENAMP_MASTER))
++
++struct ipm_gic_sgi_device_config {
++	void (*irq_config_func)(const struct device *d);
++	int intno;
++};
++
++struct ipm_gic_sgi_data {
++	ipm_callback_t callback;
++	void *user_data;
++};
++
++static int gic_sgi_send(const struct device *d, int wait, uint32_t id,
++			const void *data, int size)
++{
++	const uint64_t mpidr = GET_MPIDR();
++	const struct ipm_gic_sgi_device_config *config = d->config;
++
++	ARG_UNUSED(wait);
++	ARG_UNUSED(data);
++	ARG_UNUSED(size);
++
++	LOG_DBG("gic_sgi_send:id:%x, data:%p, size:%d", id, data, size);
++
++	if (!GIC_SGI_OPENAMP_SLAVE_ONLY) {
++		/*
++		 * Send the SGI to all cores except itself. The host does not
++		 * know which core the client side runs on.
++		 * Note: assume a single cluster for now.
++		 */
++		gic_raise_sgi(config->intno, mpidr,
++			      SGIR_TGT_MASK & ~(1 << MPIDR_TO_CORE(mpidr)));
++	} else {
++		/*
++		 * Send the SGI only to core 0 (the master core) from the
++		 * client side to avoid unnecessary IPIs.
++		 */
++		gic_raise_sgi(config->intno, mpidr, 0x1);
++	}
++
++	return 0;
++}
++
++static uint32_t gic_sgi_max_id_val_get(const struct device *d)
++{
++	ARG_UNUSED(d);
++
++	return 0;
++}
++
++static int gic_sgi_init(const struct device *d)
++{
++	const struct ipm_gic_sgi_device_config *config = d->config;
++
++	/* Just register the SGI, no special init required. */
++	config->irq_config_func(d);
++
++	return 0;
++}
++
++static void gic_sgi_isr(const struct device *d)
++{
++	struct ipm_gic_sgi_data *driver_data = d->data;
++
++	if (driver_data->callback) {
++		driver_data->callback(d, driver_data->user_data, 0, 0);
++	}
++}
++
++static int gic_sgi_set_enabled(const struct device *d, int enable)
++{
++	ARG_UNUSED(d);
++	ARG_UNUSED(enable);
++
++	/* Already enabled in gic_sgi_irq_config_func_0. */
++	return 0;
++}
++
++static int gic_sgi_max_data_size_get(const struct device *d)
++{
++	ARG_UNUSED(d);
++
++	/* An SGI is just an IPI, no data can be sent. */
++	return 0;
++}
++
++static void gic_sgi_register_cb(const struct device *d,
++				ipm_callback_t cb,
++				void *user_data)
++{
++	struct ipm_gic_sgi_data *driver_data = d->data;
++
++	driver_data->callback = cb;
++	driver_data->user_data = user_data;
++}
++
++static DEVICE_API(ipm, gic_sgi_driver_api) = {
++	.send = gic_sgi_send,
++	.register_callback = gic_sgi_register_cb,
++	.max_data_size_get = gic_sgi_max_data_size_get,
++	.max_id_val_get = gic_sgi_max_id_val_get,
++	.set_enabled = gic_sgi_set_enabled,
++};
++
++static void gic_sgi_irq_config_func_0(const struct device *d);
++
++static const struct ipm_gic_sgi_device_config gic_sgi_cfg_0 = {
++	.irq_config_func = gic_sgi_irq_config_func_0,
++	.intno = CONFIG_IPM_GIC_SGI_INTNO,
++};
++
++static struct ipm_gic_sgi_data gic_sgi_data_0 = {
++	.callback = NULL,
++	.user_data = NULL,
++};
++
++DEVICE_DT_INST_DEFINE(0,
++		      &gic_sgi_init,
++		      NULL,
++		      &gic_sgi_data_0,
++		      &gic_sgi_cfg_0, PRE_KERNEL_1,
++		      CONFIG_KERNEL_INIT_PRIORITY_DEVICE,
++		      &gic_sgi_driver_api);
++
++static void gic_sgi_irq_config_func_0(const struct device *d)
++{
++	ARG_UNUSED(d);
++	IRQ_CONNECT(CONFIG_IPM_GIC_SGI_INTNO,
++		    IRQ_DEFAULT_PRIORITY,
++		    gic_sgi_isr,
++		    DEVICE_DT_INST_GET(0),
++		    0);
++	irq_enable(CONFIG_IPM_GIC_SGI_INTNO);
++	LOG_INF("gic sgi int config");
++}
+diff --git a/dts/bindings/ipm/arm,gic-sgi.yaml b/dts/bindings/ipm/arm,gic-sgi.yaml
+new file mode 100644
+index 000000000..942f751f7
+--- /dev/null
++++ b/dts/bindings/ipm/arm,gic-sgi.yaml
+@@ -0,0 +1,8 @@
++# Copyright (c) 2022 openEuler
++# SPDX-License-Identifier: Apache-2.0
++
++description: ARM SGI (IPM by software generated interrupt)
++
++compatible: "arm,gic-sgi"
++
++include: base.yaml

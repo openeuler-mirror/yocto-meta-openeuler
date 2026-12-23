@@ -1,0 +1,112 @@
+From dc5e64627459737779e99fa33a283101efcb7d85 Mon Sep 17 00:00:00 2001
+From: Wayne Ren <renwei@kylinos.cn>
+Date: Mon, 2 Nov 2026 00:38:22 +0800
+Subject: [PATCH 7/8] oee: fix the xen rpmsg transport bring-up on xenvm
+
+The transport runs on the shared 1 KiB management thread stack. The
+Xenstore, grant mapping and vdev setup add enough call depth on top
+of platform_init that the stack overflows and the management thread
+returns into garbage, which showed up as instruction aborts at
+varying addresses.
+
+Give the management thread 2 KiB when the Xen transport is built,
+leaving the other transports untouched.
+
+mcs creates the frontend device directory with dom0 ownership, so the
+frontend state write is rejected with EACCES and can never take
+effect. The backend treats it as informational, so drop the write
+instead of logging a failure on every start.
+
+Also fail early when the xenstore event channel cannot be bound.
+
+Co-Authored-By: DeepSeek-Flash
+Signed-off-by: Wayne Ren <renwei@kylinos.cn>
+---
+ .../ipc/openamp_rsc_table/src/main_remote.c   |  5 ++++
+ .../ipc/openamp_rsc_table/src/xen_transport.c | 28 ++++---------------
+ 2 files changed, 11 insertions(+), 22 deletions(-)
+
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+index bed36e7ad..d20db4b98 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
++++ b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+@@ -56,7 +56,12 @@ LOG_MODULE_REGISTER(openamp_rsc_table);
+ #define SHM_SIZE		DT_REG_SIZE(SHM_NODE)
+ #endif /* !IVSHMEM && !XEN */
+ 
++/* The Xen transport adds Xenstore/grant-table frames to platform setup. */
++#if defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
++#define APP_TASK_STACK_SIZE (2048)
++#else
+ #define APP_TASK_STACK_SIZE (1024)
++#endif
+ 
+ /* Add 1024 extra bytes for the TTY task stack for the "tx_buff" buffer. */
+ #define APP_TTY_TASK_STACK_SIZE (1536)
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.c b/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.c
+index 036503dd9..aeabf7df6 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.c
++++ b/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.c
+@@ -36,7 +36,6 @@ LOG_MODULE_REGISTER(xen_transport);
+ #define XS_BACKEND_NAME		"mica"
+ #define XS_DEVICE_INDEX		0
+ #define XS_MAX_DOMID		1024
+-#define XS_STATE_CONNECTED	"4"
+ 
+ /* The mcs backend exports a 32 pages (128 KiB) shared memory pool */
+ #define SHMEM_MAX_PAGES		32
+@@ -208,11 +207,6 @@ static int xs_read_value(const char *path, char *buf, size_t size)
+ 	return xs_request(XS_READ, path, NULL, buf, size);
+ }
+ 
+-static int xs_write_value(const char *path, const char *value)
+-{
+-	return xs_request(XS_WRITE, path, value, NULL, 0);
+-}
+-
+ static int xs_read_ulong(const char *path, unsigned long *value)
+ {
+ 	char buf[32];
+@@ -415,7 +409,12 @@ static int setup_xenstore(void)
+ 	}
+ 
+ 	xs_evtchn = (evtchn_port_t)val;
+-	bind_event_channel(xs_evtchn, xs_evtchn_cb, NULL);
++	ret = bind_event_channel(xs_evtchn, xs_evtchn_cb, NULL);
++	if (ret) {
++		LOG_ERR("failed to bind xenstore event channel %u: %d",
++			xs_evtchn, ret);
++		return ret;
++	}
+ 	unmask_event_channel(xs_evtchn);
+ 
+ 	return 0;
+@@ -529,16 +528,6 @@ static int init_vring(unsigned int index)
+ 				       vring_rsc->num, vring_rsc->align);
+ }
+ 
+-static int mark_frontend_connected(void)
+-{
+-	char path[160];
+-
+-	snprintf(path, sizeof(path), XS_ROOT_PATH "/%u/device/%s/%d/backend/state",
+-		 xen_domid, XS_BACKEND_NAME, XS_DEVICE_INDEX);
+-
+-	return xs_write_value(path, XS_STATE_CONNECTED);
+-}
+-
+ static int xen_notify(void *priv, uint32_t id)
+ {
+ 	ARG_UNUSED(priv);
+@@ -601,11 +590,6 @@ struct rpmsg_device *xen_transport_create_rpmsg_vdev(struct rpmsg_virtio_device
+ 	}
+ 	rpmsg_initialized = true;
+ 
+-	ret = mark_frontend_connected();
+-	if (ret) {
+-		LOG_WRN("failed to report connected state: %d", ret);
+-	}
+-
+ 	return rpmsg_virtio_get_rpmsg_device(rvdev);
+ 
+ failed:

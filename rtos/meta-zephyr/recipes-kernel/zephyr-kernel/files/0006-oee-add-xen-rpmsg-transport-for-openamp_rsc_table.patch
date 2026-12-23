@@ -1,0 +1,1143 @@
+From 1fe78882a07d5a9a8dafd781306bc533ad9c2453 Mon Sep 17 00:00:00 2001
+From: Wayne Ren <renwei@kylinos.cn>
+Date: Mon, 2 Nov 2026 00:00:26 +0800
+Subject: [PATCH 6/8] oee: add xen rpmsg transport for openamp_rsc_table
+
+Xen running the MCS backend exposes the client shared memory through
+grant table references instead of an IPM mailbox or an ivshmem
+section. Map those grants, discover the mica backend parameters from
+xenstore, and drive OpenAMP directly on the mapped pool.
+
+The master copies its resource table to the first pool page and, once
+it has allocated the vrings, patches their addresses in place. A
+vendor entry (type 130) reports the vring offsets relative to the pool
+base, so the client can translate the vring addresses without knowing
+the master physical layout. Both the entry and a linker fragment that
+keeps the resource table in the image are new.
+
+Xenstore has no client side helpers in xenlib, so the transport drives
+the store ring directly and waits for the backend to publish its grant
+and event channel keys.
+
+Co-Authored-By: DeepSeek-Flash
+Signed-off-by: Wayne Ren <renwei@kylinos.cn>
+---
+ .../ipc/openamp_rsc_table/CMakeLists.txt      |   3 +
+ samples/subsys/ipc/openamp_rsc_table/Kconfig  |  17 +
+ .../boards/xenvm_xenvm_gicv3.conf             |  16 +
+ .../ipc/openamp_rsc_table/src/main_remote.c   |  55 +-
+ .../ipc/openamp_rsc_table/src/xen_transport.c | 657 ++++++++++++++++++
+ .../ipc/openamp_rsc_table/src/xen_transport.h |  31 +
+ soc/xen/CMakeLists.txt                        |   4 +
+ soc/xen/rsc_table_linker.ld                   |  13 +
+ subsys/ipc/open-amp/Kconfig                   |   8 +
+ subsys/ipc/open-amp/resource_table.h          |  46 ++
+ 10 files changed, 837 insertions(+), 13 deletions(-)
+ create mode 100644 samples/subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf
+ create mode 100644 samples/subsys/ipc/openamp_rsc_table/src/xen_transport.c
+ create mode 100644 samples/subsys/ipc/openamp_rsc_table/src/xen_transport.h
+ create mode 100644 soc/xen/rsc_table_linker.ld
+
+diff --git a/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt b/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
+index 50baaf11e..40f940754 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
++++ b/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
+@@ -11,6 +11,9 @@ project(openamp_rsc_table_remote)
+ target_include_directories(app PRIVATE ${LIBMETAL_INCLUDE_DIR} ${OPENAMP_INCLUDE_DIR} ${PLATFORM_DIR})
+ 
+ target_sources(app PRIVATE src/main_remote.c)
++if(CONFIG_OPENAMP_RSC_TABLE_XEN)
++  target_sources(app PRIVATE src/xen_transport.c)
++endif()
+ if(CONFIG_LOG)
+   # RAM log backend used on boards without a hardware console.
+   target_sources(app PRIVATE src/ram_log_backend.c)
+diff --git a/samples/subsys/ipc/openamp_rsc_table/Kconfig b/samples/subsys/ipc/openamp_rsc_table/Kconfig
+index 3988cb49a..fa5029e87 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/Kconfig
++++ b/samples/subsys/ipc/openamp_rsc_table/Kconfig
+@@ -17,6 +17,7 @@ config OPENAMP_RSC_TABLE_MCS_CTRL
+ 	bool "Handle MCS baremetal control IPIs"
+ 	depends on OPENAMP
+ 	depends on !OPENAMP_RSC_TABLE_IVSHMEM
++	depends on !OPENAMP_RSC_TABLE_XEN
+ 	help
+ 	  React to the CPU off and reset status values the Linux MCS master
+ 	  writes into the resource table before it kicks the remote: power the
+@@ -37,4 +38,20 @@ config OPENAMP_RSC_TABLE_IVSHMEM
+ 
+ 	  Enable this when the firmware runs as a Jailhouse inmate.
+ 
++config OPENAMP_RSC_TABLE_XEN
++	bool "Carry RPMsg over Xen grant tables"
++	depends on OPENAMP
++	depends on XEN
++	depends on !OPENAMP_RSC_TABLE_IVSHMEM
++	select XEN_STORE_COMMON
++	select OPENAMP_RSC_TABLE_VRING_OFFSET
++	help
++	  Use the grant references exported by the MCS Xen backend
++	  (xen-mcsback) as the RPMsg transport. The guest finds its domain ID
++	  and the backend parameters through a minimal Xenstore client, maps
++	  the shared pool and locates the vrings with the type 130 vendor
++	  resource table entry filled by the master.
++
++	  Enable this when the firmware runs as a Xen domU managed by MCS.
++
+ source "Kconfig.zephyr"
+diff --git a/samples/subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf b/samples/subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf
+new file mode 100644
+index 000000000..af6136b53
+--- /dev/null
++++ b/samples/subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf
+@@ -0,0 +1,16 @@
++# Copyright (c) 2026 openEuler Embedded contributors
++#
++# SPDX-License-Identifier: Apache-2.0
++
++# RPMsg is carried over Xen grant tables managed by the MCS backend
++CONFIG_IPM=n
++
++CONFIG_OPENAMP_RSC_TABLE_XEN=y
++
++# The RPMsg shell owns the rpmsg-tty endpoint, the echo endpoint would
++# register the same service name.
++CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO=n
++CONFIG_SHELL_BACKEND_RPMSG_FORCE_TX_BLOCKING_MODE=y
++
++# 32 grant pages for the shared pool plus libmetal/open-amp allocations
++CONFIG_HEAP_MEM_POOL_SIZE=262144
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+index 20576a728..bed36e7ad 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
++++ b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+@@ -12,6 +12,8 @@
+ 
+ #if defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
+ #include <zephyr/drivers/virtualization/ivshmem.h>
++#elif defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
++#include "xen_transport.h"
+ #else
+ #include <zephyr/drivers/ipm.h>
+ #endif
+@@ -36,7 +38,7 @@ LOG_MODULE_REGISTER(openamp_rsc_table);
+ 
+ #define SHM_DEVICE_NAME	"shm"
+ 
+-#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM) && !defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
+ #if !DT_HAS_CHOSEN(zephyr_ipc_shm)
+ #error "Sample requires definition of shared memory for rpmsg"
+ #endif
+@@ -52,7 +54,7 @@ LOG_MODULE_REGISTER(openamp_rsc_table);
+ #define SHM_NODE		DT_CHOSEN(zephyr_ipc_shm)
+ #define SHM_START_ADDR	DT_REG_ADDR(SHM_NODE)
+ #define SHM_SIZE		DT_REG_SIZE(SHM_NODE)
+-#endif /* !CONFIG_OPENAMP_RSC_TABLE_IVSHMEM */
++#endif /* !IVSHMEM && !XEN */
+ 
+ #define APP_TASK_STACK_SIZE (1024)
+ 
+@@ -80,30 +82,35 @@ static struct k_poll_event ivshmem_event = K_POLL_EVENT_INITIALIZER(
+ 	K_POLL_TYPE_SIGNAL, K_POLL_MODE_NOTIFY_ONLY, &ivshmem_signal);
+ 
+ static metal_phys_addr_t shm_physmap;
+-#else
++#elif !defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
+ static const struct device *const ipm_handle =
+ 	DEVICE_DT_GET(DT_CHOSEN(zephyr_ipc));
+ 
+ static metal_phys_addr_t shm_physmap = SHM_START_ADDR;
+ #endif
++
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
+ static metal_phys_addr_t rsc_tab_physmap;
+ 
+ static struct metal_io_region shm_io_data; /* shared memory */
+ static struct metal_io_region rsc_io_data; /* rsc_table memory */
+ 
+-struct rpmsg_rcv_msg {
+-	void *data;
+-	size_t len;
+-};
+-
+ static struct metal_io_region *shm_io = &shm_io_data;
+ 
+ static struct metal_io_region *rsc_io = &rsc_io_data;
++#endif
+ static struct rpmsg_virtio_device rvdev;
+ 
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
+ static void *rsc_table;
++#endif
+ static struct rpmsg_device *rpdev;
+ 
++struct rpmsg_rcv_msg {
++	void *data;
++	size_t len;
++};
++
+ static char rx_sc_msg[20];  /* should receive "Hello world!" */
+ static struct rpmsg_endpoint sc_ept;
+ static struct rpmsg_rcv_msg sc_msg = {.data = rx_sc_msg};
+@@ -117,7 +124,7 @@ static unsigned int tty_msg_head;
+ static unsigned int tty_msg_tail;
+ #endif
+ 
+-#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM) && !defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
+ static K_SEM_DEFINE(data_sem, 0, 1);
+ #endif
+ static K_SEM_DEFINE(data_sc_sem, 0, 1);
+@@ -183,7 +190,7 @@ static void mcs_reset_work_handler(struct k_work *work)
+ }
+ #endif /* CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL */
+ 
+-#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM) && !defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
+ static void platform_ipm_callback(const struct device *dev, void *context,
+ 				  uint32_t id, volatile void *data)
+ {
+@@ -211,7 +218,7 @@ static void platform_ipm_callback(const struct device *dev, void *context,
+ 	LOG_DBG("%s: msg received from mb %d", __func__, id);
+ 	k_sem_give(&data_sem);
+ }
+-#endif /* !CONFIG_OPENAMP_RSC_TABLE_IVSHMEM */
++#endif /* !IVSHMEM && !XEN */
+ 
+ static int rpmsg_recv_cs_callback(struct rpmsg_endpoint *ept, void *data,
+ 				  size_t len, uint32_t src, void *priv)
+@@ -263,6 +270,8 @@ static void receive_message(unsigned char **msg, unsigned int *len)
+ 		k_poll_signal_reset(&ivshmem_signal);
+ 		rproc_virtio_notified(rvdev.vdev, VRING1_ID);
+ 	}
++#elif defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
++	xen_transport_receive(&rvdev);
+ #else
+ 	int status = k_sem_take(&data_sem, K_FOREVER);
+ 
+@@ -279,6 +288,7 @@ static void new_service_cb(struct rpmsg_device *rdev, const char *name,
+ 		__func__, name);
+ }
+ 
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
+ int mailbox_notify(void *priv, uint32_t id)
+ {
+ 	ARG_UNUSED(priv);
+@@ -295,11 +305,14 @@ int mailbox_notify(void *priv, uint32_t id)
+ 	return 0;
+ #endif
+ }
++#endif /* !CONFIG_OPENAMP_RSC_TABLE_XEN */
+ 
+ int platform_init(void)
+ {
+-	int rsc_size;
+ 	struct metal_init_params metal_params = METAL_INIT_DEFAULTS;
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
++	int rsc_size;
++#endif
+ 	int status;
+ 
+ 	status = metal_init(&metal_params);
+@@ -356,6 +369,12 @@ int platform_init(void)
+ 		LOG_ERR("failed to enable ivshmem interrupts: %d", status);
+ 		return -1;
+ 	}
++#elif defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
++	status = xen_transport_init();
++	if (status) {
++		LOG_ERR("failed to init xen transport: %d", status);
++		return -1;
++	}
+ #else
+ 	/* declare shared memory region */
+ 	metal_io_init(shm_io, (void *)SHM_START_ADDR, &shm_physmap,
+@@ -395,10 +414,13 @@ static void cleanup_system(void)
+ {
+ #if defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
+ 	ivshmem_enable_interrupts(ivshmem_dev, false);
++	rpmsg_deinit_vdev(&rvdev);
++#elif defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
++	xen_transport_cleanup(&rvdev);
+ #else
+ 	ipm_set_enabled(ipm_handle, 0);
+-#endif
+ 	rpmsg_deinit_vdev(&rvdev);
++#endif
+ 	metal_finish();
+ }
+ 
+@@ -408,6 +430,12 @@ platform_create_rpmsg_vdev(unsigned int vdev_index,
+ 			   void (*rst_cb)(struct virtio_device *vdev),
+ 			   rpmsg_ns_bind_cb ns_cb)
+ {
++#if defined(CONFIG_OPENAMP_RSC_TABLE_XEN)
++	ARG_UNUSED(vdev_index);
++	ARG_UNUSED(role);
++
++	return xen_transport_create_rpmsg_vdev(&rvdev, rst_cb, ns_cb);
++#else
+ 	struct fw_rsc_vdev_vring *vring_rsc;
+ 	struct virtio_device *vdev;
+ 	int ret;
+@@ -454,6 +482,7 @@ failed:
+ 	rproc_virtio_remove_vdev(vdev);
+ 
+ 	return NULL;
++#endif /* CONFIG_OPENAMP_RSC_TABLE_XEN */
+ }
+ 
+ void app_rpmsg_client_sample(void *arg1, void *arg2, void *arg3)
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.c b/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.c
+new file mode 100644
+index 000000000..036503dd9
+--- /dev/null
++++ b/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.c
+@@ -0,0 +1,657 @@
++/*
++ * Copyright (c) 2026 openEuler Embedded contributors
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include <errno.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include <zephyr/kernel.h>
++#include <zephyr/kernel/mm.h>
++#include <zephyr/logging/log.h>
++#include <zephyr/sys/barrier.h>
++#include <zephyr/sys/util.h>
++#include <zephyr/xen/events.h>
++#include <zephyr/xen/generic.h>
++#include <zephyr/xen/gnttab.h>
++#include <zephyr/xen/hvm.h>
++
++#include <xen/public/io/xs_wire.h>
++#include <xenstore_common.h>
++
++#include <metal/io.h>
++#include <openamp/open_amp.h>
++
++#include <resource_table.h>
++
++#include "xen_transport.h"
++
++LOG_MODULE_REGISTER(xen_transport);
++
++/* Xenstore layout used by the MCS Xen backend */
++#define XS_ROOT_PATH		"/local/domain"
++#define XS_BACKEND_NAME		"mica"
++#define XS_DEVICE_INDEX		0
++#define XS_MAX_DOMID		1024
++#define XS_STATE_CONNECTED	"4"
++
++/* The mcs backend exports a 32 pages (128 KiB) shared memory pool */
++#define SHMEM_MAX_PAGES		32
++
++#define XS_IO_TIMEOUT_MS	2000
++#define XS_PROBE_TIMEOUT_MS	30000
++#define XS_PROBE_INTERVAL_MS	200
++#define VDEV_READY_TIMEOUT_MS	30000
++#define VDEV_READY_INTERVAL_MS	10
++
++static struct xenstore_domain_interface *xs_ring;
++static evtchn_port_t xs_evtchn;
++static K_SEM_DEFINE(xs_sem, 0, 8);
++static char xs_payload[XENSTORE_PAYLOAD_MAX + 1];
++
++static uint16_t xen_domid;
++
++static void *shm_base;
++static metal_phys_addr_t shm_physmap;
++static size_t shm_size;
++static unsigned int shm_pages;
++static grant_ref_t grefs[SHMEM_MAX_PAGES];
++static struct gnttab_map_grant_ref map_ops[SHMEM_MAX_PAGES];
++static struct gnttab_unmap_grant_ref unmap_ops[SHMEM_MAX_PAGES];
++
++static struct metal_io_region shm_io_data;
++static struct metal_io_region rsc_io_data;
++static struct metal_io_region *shm_io = &shm_io_data;
++static struct metal_io_region *rsc_io = &rsc_io_data;
++static metal_phys_addr_t rsc_physmap;
++
++static struct virtio_device *vdev;
++static evtchn_port_t data_evtchn;
++static K_SEM_DEFINE(data_sem, 0, 8);
++static bool transport_ready;
++static bool rpmsg_initialized;
++
++static void xs_evtchn_cb(void *priv)
++{
++	ARG_UNUSED(priv);
++
++	k_sem_give(&xs_sem);
++}
++
++static void data_evtchn_cb(void *priv)
++{
++	ARG_UNUSED(priv);
++
++	k_sem_give(&data_sem);
++}
++
++static int xs_ring_write_all(const void *data, size_t len)
++{
++	const uint8_t *pos = data;
++
++	while (len > 0) {
++		int ret = xenstore_ring_write(xs_ring, pos, len, true);
++
++		if (ret < 0) {
++			return ret;
++		}
++
++		if (ret == 0) {
++			if (k_sem_take(&xs_sem, K_MSEC(XS_IO_TIMEOUT_MS)) < 0) {
++				return -ETIMEDOUT;
++			}
++			continue;
++		}
++
++		pos += ret;
++		len -= ret;
++	}
++
++	return 0;
++}
++
++static int xs_ring_read_all(void *data, size_t len)
++{
++	uint8_t *pos = data;
++
++	while (len > 0) {
++		int ret = xenstore_ring_read(xs_ring, pos, len, true);
++
++		if (ret < 0) {
++			return ret;
++		}
++
++		if (ret == 0) {
++			if (k_sem_take(&xs_sem, K_MSEC(XS_IO_TIMEOUT_MS)) < 0) {
++				return -ETIMEDOUT;
++			}
++			continue;
++		}
++
++		pos += ret;
++		len -= ret;
++	}
++
++	return 0;
++}
++
++/*
++ * Issue one synchronous Xenstore request. Only one request is outstanding at
++ * a time, which matches the single management thread of this transport.
++ */
++static int xs_request(uint32_t type, const char *path, const char *value,
++		      char *reply, size_t reply_size)
++{
++	struct xsd_sockmsg req = {
++		.type = type,
++		.req_id = 0,
++		.tx_id = 0,
++		.len = strlen(path) + 1 + (value ? strlen(value) : 0),
++	};
++	struct xsd_sockmsg rsp;
++	int ret;
++
++	ret = xs_ring_write_all(&req, sizeof(req));
++	if (ret == 0) {
++		ret = xs_ring_write_all(path, strlen(path) + 1);
++	}
++	if (ret == 0 && value != NULL) {
++		ret = xs_ring_write_all(value, strlen(value));
++	}
++	if (ret == 0) {
++		ret = notify_evtchn(xs_evtchn);
++	}
++	if (ret) {
++		return ret;
++	}
++
++	do {
++		ret = xs_ring_read_all(&rsp, sizeof(rsp));
++		if (ret) {
++			return ret;
++		}
++		if (rsp.len > XENSTORE_PAYLOAD_MAX) {
++			return -EMSGSIZE;
++		}
++		ret = xs_ring_read_all(xs_payload, rsp.len);
++		if (ret) {
++			return ret;
++		}
++		xs_payload[rsp.len] = '\0';
++	} while (rsp.type == XS_DEBUG);
++
++	if (rsp.type == XS_ERROR) {
++		int err = xenstore_get_error(xs_payload, rsp.len);
++
++		return err > 0 ? -err : -EIO;
++	}
++
++	if (rsp.type != type) {
++		return -EIO;
++	}
++
++	if (reply != NULL && reply_size > 0) {
++		size_t copy = MIN((size_t)rsp.len, reply_size - 1);
++
++		memcpy(reply, xs_payload, copy);
++		reply[copy] = '\0';
++	}
++
++	return 0;
++}
++
++static int xs_read_value(const char *path, char *buf, size_t size)
++{
++	return xs_request(XS_READ, path, NULL, buf, size);
++}
++
++static int xs_write_value(const char *path, const char *value)
++{
++	return xs_request(XS_WRITE, path, value, NULL, 0);
++}
++
++static int xs_read_ulong(const char *path, unsigned long *value)
++{
++	char buf[32];
++	char *end;
++	int ret;
++
++	ret = xs_read_value(path, buf, sizeof(buf));
++	if (ret) {
++		return ret;
++	}
++	if (buf[0] == '\0') {
++		return -ENOENT;
++	}
++
++	*value = strtoul(buf, &end, 0);
++
++	return end == buf ? -EINVAL : 0;
++}
++
++/*
++ * Find our own domain ID. /local/domain/<id>/domid is readable by the domain
++ * itself; the MCS frontend node is used as a fallback.
++ */
++static int xs_find_domid(void)
++{
++	char path[160];
++	char buf[32];
++	int ret;
++
++	for (int id = 1; id < XS_MAX_DOMID; id++) {
++		snprintf(path, sizeof(path), XS_ROOT_PATH "/%d/domid", id);
++		ret = xs_read_value(path, buf, sizeof(buf));
++		if (ret == 0 && strtoul(buf, NULL, 10) == (unsigned long)id) {
++			return id;
++		}
++		if (ret == -ETIMEDOUT) {
++			return ret;
++		}
++
++		snprintf(path, sizeof(path),
++			 XS_ROOT_PATH "/%d/device/%s/%d/backend-id",
++			 id, XS_BACKEND_NAME, XS_DEVICE_INDEX);
++		ret = xs_read_value(path, buf, sizeof(buf));
++		if (ret == 0) {
++			return id;
++		}
++		if (ret == -ETIMEDOUT) {
++			return ret;
++		}
++	}
++
++	return -ENOENT;
++}
++
++/*
++ * The backend probe is asynchronous: retry until xen-mcsback published all
++ * grant references and the event channel, or the timeout expires.
++ */
++static int xs_fetch_backend_params(void)
++{
++	char path[192];
++	unsigned long nr = 0, val = 0;
++	int64_t deadline = k_uptime_get() + XS_PROBE_TIMEOUT_MS;
++
++	for (;;) {
++		bool complete = true;
++
++		snprintf(path, sizeof(path),
++			 XS_ROOT_PATH "/0/backend/%s/%u/%d/gref_num",
++			 XS_BACKEND_NAME, xen_domid, XS_DEVICE_INDEX);
++		if (xs_read_ulong(path, &nr) || nr == 0 || nr > SHMEM_MAX_PAGES) {
++			complete = false;
++		}
++
++		for (unsigned long i = 0; complete && i < nr; i++) {
++			snprintf(path, sizeof(path),
++				 XS_ROOT_PATH "/0/backend/%s/%u/%d/gref_%lu",
++				 XS_BACKEND_NAME, xen_domid, XS_DEVICE_INDEX, i);
++			if (xs_read_ulong(path, &val)) {
++				complete = false;
++			} else {
++				grefs[i] = (grant_ref_t)val;
++			}
++		}
++
++		snprintf(path, sizeof(path),
++			 XS_ROOT_PATH "/0/backend/%s/%u/%d/evtchn_port",
++			 XS_BACKEND_NAME, xen_domid, XS_DEVICE_INDEX);
++		if (complete && xs_read_ulong(path, &val)) {
++			complete = false;
++		}
++
++		if (complete) {
++			shm_pages = nr;
++			data_evtchn = (evtchn_port_t)val;
++			return 0;
++		}
++
++		if (k_uptime_get() > deadline) {
++			LOG_ERR("timeout waiting for backend mica/%u parameters",
++				xen_domid);
++			return -ETIMEDOUT;
++		}
++
++		k_sleep(K_MSEC(XS_PROBE_INTERVAL_MS));
++	}
++}
++
++static void unmap_grants(void)
++{
++	unsigned int i, nr_ops = 0;
++
++	for (i = 0; i < shm_pages; i++) {
++		if (map_ops[i].status != GNTST_okay || map_ops[i].handle == 0) {
++			continue;
++		}
++
++		memset(&unmap_ops[nr_ops], 0, sizeof(unmap_ops[nr_ops]));
++		unmap_ops[nr_ops].host_addr = map_ops[i].host_addr;
++		unmap_ops[nr_ops].dev_bus_addr = map_ops[i].dev_bus_addr;
++		unmap_ops[nr_ops].handle = map_ops[i].handle;
++		nr_ops++;
++	}
++
++	if (nr_ops > 0) {
++		(void)gnttab_unmap_refs(unmap_ops, nr_ops);
++	}
++
++	if (shm_base != NULL) {
++		(void)gnttab_put_pages(shm_base, shm_pages);
++	}
++}
++
++static int map_grants(void)
++{
++	unsigned int i;
++	int ret;
++
++	shm_base = gnttab_get_pages(shm_pages);
++	if (shm_base == NULL) {
++		return -ENOMEM;
++	}
++
++	memset(map_ops, 0, sizeof(map_ops[0]) * shm_pages);
++	for (i = 0; i < shm_pages; i++) {
++		map_ops[i].host_addr = (uint64_t)(uintptr_t)shm_base + i * XEN_PAGE_SIZE;
++		map_ops[i].flags = GNTMAP_host_map;
++		map_ops[i].ref = grefs[i];
++		map_ops[i].dom = 0;
++
++		/* status must not be GNTST_okay for a not yet mapped entry */
++		map_ops[i].status = -1;
++	}
++
++	ret = gnttab_map_refs(map_ops, shm_pages);
++	if (ret) {
++		LOG_ERR("gnttab_map_refs failed: %d", ret);
++		goto err;
++	}
++
++	for (i = 0; i < shm_pages; i++) {
++		if (map_ops[i].status != GNTST_okay) {
++			LOG_ERR("grant %u mapping failed: %d", grefs[i],
++				map_ops[i].status);
++			ret = -EIO;
++			goto err;
++		}
++	}
++
++	shm_size = (size_t)shm_pages * XEN_PAGE_SIZE;
++
++	return 0;
++
++err:
++	unmap_grants();
++	shm_base = NULL;
++
++	return ret;
++}
++
++static int setup_xenstore(void)
++{
++	uint64_t val;
++	int ret;
++
++	ret = hvm_get_parameter(HVM_PARAM_STORE_PFN, DOMID_SELF, &val);
++	if (ret) {
++		LOG_ERR("failed to get xenstore PFN: %d", ret);
++		return ret;
++	}
++
++	k_mem_map_phys_bare((uint8_t **)&xs_ring,
++			    (uintptr_t)(val << XEN_PAGE_SHIFT),
++			    XEN_PAGE_SIZE, K_MEM_CACHE_WB | K_MEM_PERM_RW);
++
++	ret = hvm_get_parameter(HVM_PARAM_STORE_EVTCHN, DOMID_SELF, &val);
++	if (ret) {
++		LOG_ERR("failed to get xenstore event channel: %d", ret);
++		return ret;
++	}
++
++	xs_evtchn = (evtchn_port_t)val;
++	bind_event_channel(xs_evtchn, xs_evtchn_cb, NULL);
++	unmask_event_channel(xs_evtchn);
++
++	return 0;
++}
++
++int xen_transport_init(void)
++{
++	int rsc_size;
++	void *local_rsc_table;
++	int ret;
++
++	ret = setup_xenstore();
++	if (ret) {
++		return ret;
++	}
++
++	ret = xs_find_domid();
++	if (ret < 0) {
++		LOG_ERR("failed to find own domain ID");
++		return ret;
++	}
++	xen_domid = ret;
++	LOG_INF("domain ID is %u", xen_domid);
++
++	ret = xs_fetch_backend_params();
++	if (ret) {
++		return ret;
++	}
++	LOG_INF("backend: %u pages, event channel %u", shm_pages, data_evtchn);
++
++	ret = map_grants();
++	if (ret) {
++		return ret;
++	}
++	LOG_INF("shared memory mapped at %p, %u pages", shm_base, shm_pages);
++
++	/* The master copies the resource table into the first pool page. */
++	rsc_table_get(&local_rsc_table, &rsc_size);
++	if (rsc_size > XEN_PAGE_SIZE) {
++		LOG_ERR("resource table does not fit one page: %d", rsc_size);
++		ret = -EINVAL;
++		goto err_pages;
++	}
++
++	rsc_physmap = (metal_phys_addr_t)(uintptr_t)shm_base;
++	metal_io_init(rsc_io, shm_base, &rsc_physmap, rsc_size, -1, 0, NULL);
++
++	ret = bind_interdomain_event_channel(0, data_evtchn, data_evtchn_cb, NULL);
++	if (ret < 0) {
++		LOG_ERR("failed to bind interdomain event channel %u: %d",
++			data_evtchn, ret);
++		goto err_pages;
++	}
++	data_evtchn = (evtchn_port_t)ret;
++	unmask_event_channel(data_evtchn);
++
++	transport_ready = true;
++
++	return 0;
++
++err_pages:
++	unmap_grants();
++	shm_base = NULL;
++
++	return ret;
++}
++
++static int wait_for_master_ready(void)
++{
++	int64_t deadline = k_uptime_get() + VDEV_READY_TIMEOUT_MS;
++	uint8_t status = 0;
++	int ret;
++
++	for (;;) {
++		ret = virtio_get_status(vdev, &status);
++		if (ret) {
++			return ret;
++		}
++		if (status & VIRTIO_CONFIG_STATUS_DRIVER_OK) {
++			return 0;
++		}
++		if (k_uptime_get() > deadline) {
++			LOG_ERR("timeout waiting for DRIVER_OK, status 0x%x", status);
++			return -ETIMEDOUT;
++		}
++
++		k_sleep(K_MSEC(VDEV_READY_INTERVAL_MS));
++	}
++}
++
++static int init_vring(unsigned int index)
++{
++	struct fw_rsc_vdev_vring *vring_rsc;
++	uint32_t offset;
++	size_t vring_bytes;
++
++	vring_rsc = index == 0 ? rsc_table_get_vring0(shm_base)
++			       : rsc_table_get_vring1(shm_base);
++	offset = rsc_table_get_vring_offset(shm_base, index);
++	vring_bytes = vring_size(vring_rsc->num, vring_rsc->align);
++
++	if (offset < XEN_PAGE_SIZE || offset > shm_size ||
++	    vring_bytes > shm_size - offset) {
++		LOG_ERR("vring%u is out of the shared memory: offset 0x%x, size %zu",
++			index, offset, vring_bytes);
++		return -EINVAL;
++	}
++
++	return rproc_virtio_init_vring(vdev, index, vring_rsc->notifyid,
++				       (char *)shm_base + offset, shm_io,
++				       vring_rsc->num, vring_rsc->align);
++}
++
++static int mark_frontend_connected(void)
++{
++	char path[160];
++
++	snprintf(path, sizeof(path), XS_ROOT_PATH "/%u/device/%s/%d/backend/state",
++		 xen_domid, XS_BACKEND_NAME, XS_DEVICE_INDEX);
++
++	return xs_write_value(path, XS_STATE_CONNECTED);
++}
++
++static int xen_notify(void *priv, uint32_t id)
++{
++	ARG_UNUSED(priv);
++	ARG_UNUSED(id);
++
++	return notify_evtchn(data_evtchn);
++}
++
++struct rpmsg_device *xen_transport_create_rpmsg_vdev(struct rpmsg_virtio_device *rvdev,
++						     void (*rst_cb)(struct virtio_device *vdev),
++						     rpmsg_ns_bind_cb ns_cb)
++{
++	struct fw_rsc_vdev_vring *vring0_rsc;
++	int ret;
++
++	if (!transport_ready) {
++		return NULL;
++	}
++
++	vdev = rproc_virtio_create_vdev(VIRTIO_DEV_DEVICE, VDEV_ID,
++					rsc_table_to_vdev(shm_base), rsc_io,
++					NULL, xen_notify, rst_cb);
++	if (vdev == NULL) {
++		LOG_ERR("failed to create virtio device");
++		return NULL;
++	}
++
++	/*
++	 * The MCS master unpauses the guest before it allocates the vrings
++	 * and sets DRIVER_OK, so wait for it before reading the offsets.
++	 */
++	ret = wait_for_master_ready();
++	if (ret) {
++		goto failed;
++	}
++	barrier_dmem_fence_full();
++
++	vring0_rsc = rsc_table_get_vring0(shm_base);
++	if (vring0_rsc->da < rsc_table_get_vring_offset(shm_base, 0)) {
++		LOG_ERR("invalid vring0 address 0x%x", vring0_rsc->da);
++		ret = -EINVAL;
++		goto failed;
++	}
++
++	/* Physical base of the master pool, used for buffer translation. */
++	shm_physmap = vring0_rsc->da - rsc_table_get_vring_offset(shm_base, 0);
++	metal_io_init(shm_io, shm_base, &shm_physmap, shm_size, -1, 0, NULL);
++
++	for (unsigned int i = 0; i < VRING_COUNT; i++) {
++		ret = init_vring(i);
++		if (ret) {
++			goto failed;
++		}
++	}
++
++	ret = rpmsg_init_vdev(rvdev, vdev, ns_cb, shm_io, NULL);
++	if (ret) {
++		LOG_ERR("failed to init rpmsg device: %d", ret);
++		goto failed;
++	}
++	rpmsg_initialized = true;
++
++	ret = mark_frontend_connected();
++	if (ret) {
++		LOG_WRN("failed to report connected state: %d", ret);
++	}
++
++	return rpmsg_virtio_get_rpmsg_device(rvdev);
++
++failed:
++	rproc_virtio_remove_vdev(vdev);
++	vdev = NULL;
++
++	return NULL;
++}
++
++void xen_transport_receive(struct rpmsg_virtio_device *rvdev)
++{
++	k_sem_take(&data_sem, K_FOREVER);
++
++	if (rvdev->vdev != NULL) {
++		rproc_virtio_notified(rvdev->vdev, RSC_NOTIFY_ID_ANY);
++	}
++}
++
++void xen_transport_cleanup(struct rpmsg_virtio_device *rvdev)
++{
++	if (rpmsg_initialized) {
++		rpmsg_deinit_vdev(rvdev);
++		rpmsg_initialized = false;
++	}
++
++	if (vdev != NULL) {
++		rproc_virtio_remove_vdev(vdev);
++		vdev = NULL;
++	}
++
++	if (data_evtchn != 0) {
++		unbind_event_channel(data_evtchn);
++		evtchn_close(data_evtchn);
++		data_evtchn = 0;
++	}
++
++	if (shm_base != NULL) {
++		unmap_grants();
++		shm_base = NULL;
++	}
++
++	if (xs_ring != NULL) {
++		unbind_event_channel(xs_evtchn);
++		k_mem_unmap_phys_bare((uint8_t *)xs_ring, XEN_PAGE_SIZE);
++		xs_ring = NULL;
++	}
++
++	transport_ready = false;
++}
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.h b/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.h
+new file mode 100644
+index 000000000..85a058669
+--- /dev/null
++++ b/samples/subsys/ipc/openamp_rsc_table/src/xen_transport.h
+@@ -0,0 +1,31 @@
++/*
++ * Copyright (c) 2026 openEuler Embedded contributors
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#ifndef XEN_TRANSPORT_H_
++#define XEN_TRANSPORT_H_
++
++#include <openamp/open_amp.h>
++
++/*
++ * Xen RPMsg transport used by the MCS Xen guest.
++ *
++ * The backend (xen-mcsback in dom0) publishes the grant references of the
++ * shared memory pool and an event channel through Xenstore. The resource
++ * table is copied by the master into the first page of that pool and the
++ * type 130 vendor entry carries the vring offsets relative to the pool base.
++ */
++
++int xen_transport_init(void);
++
++struct rpmsg_device *xen_transport_create_rpmsg_vdev(struct rpmsg_virtio_device *rvdev,
++						     void (*rst_cb)(struct virtio_device *vdev),
++						     rpmsg_ns_bind_cb ns_cb);
++
++void xen_transport_receive(struct rpmsg_virtio_device *rvdev);
++
++void xen_transport_cleanup(struct rpmsg_virtio_device *rvdev);
++
++#endif /* XEN_TRANSPORT_H_ */
+diff --git a/soc/xen/CMakeLists.txt b/soc/xen/CMakeLists.txt
+index fb8e677f1..6dda29863 100644
+--- a/soc/xen/CMakeLists.txt
++++ b/soc/xen/CMakeLists.txt
+@@ -1,3 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ 
+ set(SOC_LINKER_SCRIPT ${ZEPHYR_BASE}/include/zephyr/arch/arm64/scripts/linker.ld CACHE INTERNAL "")
++
++if(CONFIG_OPENAMP_RSC_TABLE)
++  zephyr_linker_sources(DATA_SECTIONS rsc_table_linker.ld)
++endif()
+diff --git a/soc/xen/rsc_table_linker.ld b/soc/xen/rsc_table_linker.ld
+new file mode 100644
+index 000000000..f4abd3485
+--- /dev/null
++++ b/soc/xen/rsc_table_linker.ld
+@@ -0,0 +1,13 @@
++/*
++ * Copyright (c) 2023, openEuler Embedded
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++SECTION_PROLOGUE(.resource_table,, SUBALIGN(4))
++{
++	_resource_table_start = .;
++	KEEP(*(.resource_table*))
++	_resource_table_end = .;
++} GROUP_LINK_IN(ROMABLE_REGION)
++_resource_tables_size = _resource_table_end - _resource_table_start;
+diff --git a/subsys/ipc/open-amp/Kconfig b/subsys/ipc/open-amp/Kconfig
+index f9fda5a16..17629dd61 100644
+--- a/subsys/ipc/open-amp/Kconfig
++++ b/subsys/ipc/open-amp/Kconfig
+@@ -58,6 +58,14 @@ config OPENAMP_VRING_ALIGNMENT
+ 	   Increase it when required by platform cache-line or shared-memory
+ 	   constraints.
+ 
++config OPENAMP_RSC_TABLE_VRING_OFFSET
++	bool "Vendor vring offset resource entry"
++	help
++	  Publish the offset of each vring inside the shared memory pool as
++	  a vendor specific resource table entry (type 130). The master
++	  fills the offsets when it uses a different address mapping for the
++	  shared memory than the remote, for example under Xen.
++
+ config OPENAMP_COPY_RSC_TABLE
+ 	bool "Copy resource table section"
+ 	help
+diff --git a/subsys/ipc/open-amp/resource_table.h b/subsys/ipc/open-amp/resource_table.h
+index 2463def0d..d755da057 100644
+--- a/subsys/ipc/open-amp/resource_table.h
++++ b/subsys/ipc/open-amp/resource_table.h
+@@ -28,6 +28,15 @@ extern "C" {
+ #define VRING_BUFF_ADDRESS      -1  /* allocated by Master processor */
+ #define VRING_ALIGNMENT         CONFIG_OPENAMP_VRING_ALIGNMENT
+ 
++#define RSC_VENDOR_VRING_OFFSET 130 /* Offset of vrings from shmem base addr */
++#define MAX_NUM_OF_VRINGS       8
++
++METAL_PACKED_BEGIN
++struct fw_rsc_vring_offset {
++	uint32_t type;
++	uint32_t offset[MAX_NUM_OF_VRINGS];
++} METAL_PACKED_END;
++
+ BUILD_ASSERT(VRING_ALIGNMENT > 0, "VRING_ALIGNMENT must be a positive number");
+ BUILD_ASSERT((VRING_ALIGNMENT & (VRING_ALIGNMENT - 1)) == 0,
+ 	     "VRING_ALIGNMENT must be a power of two");
+@@ -36,6 +45,9 @@ BUILD_ASSERT((VRING_ALIGNMENT & (VRING_ALIGNMENT - 1)) == 0,
+ enum rsc_table_entries {
+ #if (CONFIG_OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF > 0)
+ 	RSC_TABLE_VDEV_ENTRY,
++#if defined(CONFIG_OPENAMP_RSC_TABLE_VRING_OFFSET)
++	RSC_TABLE_VRING_OFFSET_ENTRY,
++#endif
+ #endif
+ #if defined(CONFIG_RAM_CONSOLE)
+ 	RSC_TABLE_TRACE_ENTRY,
+@@ -52,6 +64,9 @@ struct fw_resource_table {
+ 	struct fw_rsc_vdev vdev;
+ 	struct fw_rsc_vdev_vring vring0;
+ 	struct fw_rsc_vdev_vring vring1;
++#if defined(CONFIG_OPENAMP_RSC_TABLE_VRING_OFFSET)
++	struct fw_rsc_vring_offset vring_offset;
++#endif
+ #endif
+ 
+ #if defined(CONFIG_RAM_CONSOLE)
+@@ -66,6 +81,12 @@ struct fw_resource_table {
+ 	#define VDEV_OFFSET
+ #endif
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_VRING_OFFSET)
++	#define VRING_OFFSET_OFFSET	offsetof(struct fw_resource_table, vring_offset),
++#else
++	#define VRING_OFFSET_OFFSET
++#endif
++
+ #if defined(CONFIG_RAM_CONSOLE)
+ 	#define CM_TRACE_OFFSET	offsetof(struct fw_resource_table, cm_trace),
+ #else
+@@ -94,6 +115,16 @@ struct fw_resource_table {
+ 	#define VDEV_ENTRY
+ #endif
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_VRING_OFFSET)
++	#define VRING_OFFSET_ENTRY						\
++		.vring_offset = {						\
++			.type = RSC_VENDOR_VRING_OFFSET,			\
++			.offset = {0},						\
++		},
++#else
++	#define VRING_OFFSET_ENTRY
++#endif
++
+ #if defined(CONFIG_RAM_CONSOLE)
+ 	#define CM_TRACE_ENTRY							\
+ 		.cm_trace = {							\
+@@ -113,9 +144,11 @@ struct fw_resource_table {
+ 	},					\
+ 	.offset = {				\
+ 		VDEV_OFFSET			\
++		VRING_OFFSET_OFFSET		\
+ 		CM_TRACE_OFFSET			\
+ 	},					\
+ 	VDEV_ENTRY				\
++	VRING_OFFSET_ENTRY			\
+ 	CM_TRACE_ENTRY				\
+ }
+ 
+@@ -125,6 +158,19 @@ void rsc_table_get(void **table_ptr, int *length);
+ struct fw_rsc_vdev *rsc_table_to_vdev(void *rsc_table);
+ struct fw_rsc_vdev_vring *rsc_table_get_vring0(void *rsc_table);
+ struct fw_rsc_vdev_vring *rsc_table_get_vring1(void *rsc_table);
++
++#if defined(CONFIG_OPENAMP_RSC_TABLE_VRING_OFFSET)
++static inline uint32_t rsc_table_get_vring_offset(void *rsc_table, int i)
++{
++	struct fw_resource_table *rsc = rsc_table;
++
++	if ((i < 0) || (i >= MAX_NUM_OF_VRINGS)) {
++		return 0;
++	}
++
++	return rsc->vring_offset.offset[i];
++}
++#endif
+ #endif
+ 
+ #ifdef __cplusplus

@@ -22,6 +22,20 @@ require zephyr-kernel-src-${ZEPHYR_VERSION}.inc
 # one copy of the sources.
 OPENEULER_LOCAL_NAME = "zephyr-openkylin-zephyr"
 
+# The MCS support is not in the openKylin zephyr repository yet. The patches
+# are the oee commits of the mcs_zephyr_4.5 branch, rebased onto the pinned
+# commit; regenerate them with git format-patch when that branch changes.
+SRC_URI_PATCHES = "\
+    file://0001-oee-adaption-for-mcs.patch;patchdir=${ZEPHYR_SRC_SUBDIR} \
+    file://0002-oee-add-GIC-SGI-IPM-driver-and-slave-GIC-init.patch;patchdir=${ZEPHYR_SRC_SUBDIR} \
+    file://0003-oee-add-qemu-cortex-a53-remote-variant-for-mcs.patch;patchdir=${ZEPHYR_SRC_SUBDIR} \
+    file://0004-oee-add-ivshmem-rpmsg-transport-for-openamp_rsc_tabl.patch;patchdir=${ZEPHYR_SRC_SUBDIR} \
+    file://0005-oee-add-qemu-cortex-a53-ivshmem-variant-for-mcs.patch;patchdir=${ZEPHYR_SRC_SUBDIR} \
+    file://0006-oee-add-xen-rpmsg-transport-for-openamp_rsc_table.patch;patchdir=${ZEPHYR_SRC_SUBDIR} \
+    file://0007-oee-fix-the-xen-rpmsg-transport-bring-up-on-xenvm.patch;patchdir=${ZEPHYR_SRC_SUBDIR} \
+    file://0008-oee-silence-shell-logs-on-the-xen-rpmsg-tty.patch;patchdir=${ZEPHYR_SRC_SUBDIR} \
+"
+
 # dtc is not part of the default HOSTTOOLS list; the build container provides
 # it.
 HOSTTOOLS += "dtc"

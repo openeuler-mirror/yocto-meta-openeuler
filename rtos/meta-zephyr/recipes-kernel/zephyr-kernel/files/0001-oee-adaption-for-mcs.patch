@@ -1,0 +1,1022 @@
+From 768ec8f5606f22986d7ce67d1b79bc7c3352ed0a Mon Sep 17 00:00:00 2001
+From: Wayne Ren <renwei@kylinos.cn>
+Date: Sun, 1 Nov 2026 15:45:02 +0800
+Subject: [PATCH 1/8] oee: adaption for mcs
+
+zephyr 4.5 adaption for mcs
+
+Signed-off-by: Wayne Ren <renwei@kylinos.cn>
+---
+ .../ipc/openamp_rsc_table/CMakeLists.txt      |   2 +-
+ .../stm32mp257f_ev1_stm32mp257fxx_m33.conf    |  25 +
+ .../ipc/openamp_rsc_table/src/main_remote.c   |  53 +-
+ .../openamp_rsc_table/src/ram_log_backend.c   |  83 ++
+ subsys/ipc/open-amp/resource_table.h          |  13 +-
+ zephyr_workflow.md                            | 745 ++++++++++++++++++
+ 6 files changed, 905 insertions(+), 16 deletions(-)
+ create mode 100644 samples/subsys/ipc/openamp_rsc_table/src/ram_log_backend.c
+ create mode 100644 zephyr_workflow.md
+
+diff --git a/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt b/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
+index 32b3ddc04..a3d17632a 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
++++ b/samples/subsys/ipc/openamp_rsc_table/CMakeLists.txt
+@@ -10,4 +10,4 @@ project(openamp_rsc_table_remote)
+ 
+ target_include_directories(app PRIVATE ${LIBMETAL_INCLUDE_DIR} ${OPENAMP_INCLUDE_DIR} ${PLATFORM_DIR})
+ 
+-target_sources(app PRIVATE src/main_remote.c)
++target_sources(app PRIVATE src/main_remote.c src/ram_log_backend.c)
+diff --git a/samples/subsys/ipc/openamp_rsc_table/boards/stm32mp257f_ev1_stm32mp257fxx_m33.conf b/samples/subsys/ipc/openamp_rsc_table/boards/stm32mp257f_ev1_stm32mp257fxx_m33.conf
+index bf07b693b..89c26ec1c 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/boards/stm32mp257f_ev1_stm32mp257fxx_m33.conf
++++ b/samples/subsys/ipc/openamp_rsc_table/boards/stm32mp257f_ev1_stm32mp257fxx_m33.conf
+@@ -2,3 +2,28 @@
+ # SPDX-License-Identifier: Apache-2.0
+ 
+ CONFIG_LOG=y
++
++# No hardware console is wired on this board. Keep the log output in a RAM
++# buffer (src/ram_log_backend.c) that Linux reads back through /dev/mcs, and
++# process messages synchronously so nothing is lost if the M33 stalls.
++CONFIG_LOG_MODE_IMMEDIATE=y
++CONFIG_LOG_BACKEND_SHOW_TIMESTAMP=y
++CONFIG_LOG_BACKEND_SHOW_LEVEL=y
++CONFIG_LOG_BACKEND_SHOW_COLOR=n
++
++# Keep informational messages only. The IPCC driver logs every mailbox
++# interrupt at debug level and would otherwise fill the 32 KiB buffer quickly.
++CONFIG_LOG_DEFAULT_LEVEL=3
++
++# The RPMsg shell would otherwise register itself as a log backend. With
++# immediate logging enabled, an ISR log (for example the IPCC RX ISR debug
++# message) would then call rpmsg_send() from interrupt context, block on the
++# open-amp device mutex (k_sem) and panic. Keep the shell, but do not let it
++# forward log records over RPMsg.
++CONFIG_SHELL_RPMSG_INIT_LOG_LEVEL_NONE=y
++
++# The remote processor is started through the NSVTOR register, whose value
++# must be the 128-byte aligned vector table address. Point the ELF entry at
++# the vector table instead of the Reset_Handler alias (__start) so that the
++# Linux remoteproc driver programs NSVTOR correctly.
++CONFIG_KERNEL_ENTRY="_vector_start"
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+index 51de537ee..c4918630b 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
++++ b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+@@ -82,12 +82,16 @@ static char rx_sc_msg[20];  /* should receive "Hello world!" */
+ static struct rpmsg_endpoint sc_ept;
+ static struct rpmsg_rcv_msg sc_msg = {.data = rx_sc_msg};
+ 
++#define TTY_MSG_QUEUE_SIZE 4
++
+ static struct rpmsg_endpoint tty_ept;
+-static struct rpmsg_rcv_msg tty_msg;
++static struct rpmsg_rcv_msg tty_msg_queue[TTY_MSG_QUEUE_SIZE];
++static unsigned int tty_msg_head;
++static unsigned int tty_msg_tail;
+ 
+ static K_SEM_DEFINE(data_sem, 0, 1);
+ static K_SEM_DEFINE(data_sc_sem, 0, 1);
+-static K_SEM_DEFINE(data_tty_sem, 0, 1);
++static K_SEM_DEFINE(data_tty_sem, 0, TTY_MSG_QUEUE_SIZE);
+ 
+ static void platform_ipm_callback(const struct device *dev, void *context,
+ 				  uint32_t id, volatile void *data)
+@@ -109,11 +113,27 @@ static int rpmsg_recv_cs_callback(struct rpmsg_endpoint *ept, void *data,
+ static int rpmsg_recv_tty_callback(struct rpmsg_endpoint *ept, void *data,
+ 				   size_t len, uint32_t src, void *priv)
+ {
+-	struct rpmsg_rcv_msg *msg = priv;
++	unsigned int next = (tty_msg_head + 1) % TTY_MSG_QUEUE_SIZE;
++
++	ARG_UNUSED(src);
++	ARG_UNUSED(priv);
++
++	/*
++	 * Back-to-back RPMsg messages arrive here from the IPCC ISR before the
++	 * TTY thread runs. Queue them instead of overwriting a single slot,
++	 * otherwise the overwritten RX buffer is never released.
++	 */
++	if (next == tty_msg_tail) {
++		/* Queue full, drop this message; the core releases the buffer. */
++		LOG_WRN("[Linux TTY] queue full, dropping %u bytes",
++			(unsigned int)len);
++		return RPMSG_SUCCESS;
++	}
+ 
+ 	rpmsg_hold_rx_buffer(ept, data);
+-	msg->data = data;
+-	msg->len = len;
++	tty_msg_queue[tty_msg_head].data = data;
++	tty_msg_queue[tty_msg_head].len = len;
++	tty_msg_head = next;
+ 	k_sem_give(&data_tty_sem);
+ 
+ 	return RPMSG_SUCCESS;
+@@ -293,7 +313,6 @@ void app_rpmsg_tty(void *arg1, void *arg2, void *arg3)
+ 
+ 	LOG_INF("OpenAMP[remote] Linux TTY responder started");
+ 
+-	tty_ept.priv = &tty_msg;
+ 	ret = rpmsg_create_ept(&tty_ept, rpdev, "rpmsg-tty",
+ 			       RPMSG_ADDR_ANY, RPMSG_ADDR_ANY,
+ 			       rpmsg_recv_tty_callback, NULL);
+@@ -303,17 +322,25 @@ void app_rpmsg_tty(void *arg1, void *arg2, void *arg3)
+ 	}
+ 
+ 	while (tty_ept.addr !=  RPMSG_ADDR_ANY) {
++		struct rpmsg_rcv_msg *msg;
++		size_t len;
++
+ 		k_sem_take(&data_tty_sem,  K_FOREVER);
+-		if (tty_msg.len) {
++		if (tty_msg_tail == tty_msg_head)
++			continue;
++
++		msg = &tty_msg_queue[tty_msg_tail];
++		tty_msg_tail = (tty_msg_tail + 1) % TTY_MSG_QUEUE_SIZE;
++		len = MIN(msg->len, sizeof(tx_buff) - 12);
++
++		if (len) {
+ 			LOG_INF("[Linux TTY] incoming msg: %.*s",
+-				(int)tty_msg.len, (char *)tty_msg.data);
++				(int)len, (char *)msg->data);
+ 			snprintf(tx_buff, 13, "TTY 0x%04x: ", tty_ept.addr);
+-			memcpy(&tx_buff[12], tty_msg.data, tty_msg.len);
+-			rpmsg_send(&tty_ept, tx_buff, tty_msg.len + 12);
+-			rpmsg_release_rx_buffer(&tty_ept, tty_msg.data);
++			memcpy(&tx_buff[12], msg->data, len);
++			rpmsg_send(&tty_ept, tx_buff, len + 12);
+ 		}
+-		tty_msg.len = 0;
+-		tty_msg.data = NULL;
++		rpmsg_release_rx_buffer(&tty_ept, msg->data);
+ 	}
+ 	rpmsg_destroy_ept(&tty_ept);
+ 
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/ram_log_backend.c b/samples/subsys/ipc/openamp_rsc_table/src/ram_log_backend.c
+new file mode 100644
+index 000000000..82029c47b
+--- /dev/null
++++ b/samples/subsys/ipc/openamp_rsc_table/src/ram_log_backend.c
+@@ -0,0 +1,83 @@
++/*
++ * Minimal RAM log backend for debugging without a hardware console.
++ *
++ * The M33 has no UART wired on this board, so every log message is appended
++ * to a fixed-size buffer kept in RAM. Linux reads that buffer directly from
++ * the cm33-cube-data reserved memory region (through /dev/mcs mmap).
++ *
++ * Layout: struct ram_log_area header followed by the formatted text.
++ *
++ * Copyright (c) 2026 openEuler Embedded contributors
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include <string.h>
++
++#include <zephyr/kernel.h>
++#include <zephyr/logging/log_backend.h>
++#include <zephyr/logging/log_backend_std.h>
++#include <zephyr/logging/log_output.h>
++
++#define RAM_LOG_MAGIC		0x524c4f47U	/* "RLOG" */
++#define RAM_LOG_CAPACITY	(32U * 1024U)
++
++struct ram_log_area {
++	uint32_t magic;
++	uint32_t len;		/* number of valid bytes in data[] */
++	uint32_t capacity;
++	uint32_t overflow;	/* set once a message got truncated */
++	char data[RAM_LOG_CAPACITY];
++};
++
++static struct ram_log_area ram_log_area = {
++	.magic = RAM_LOG_MAGIC,
++	.capacity = RAM_LOG_CAPACITY,
++};
++
++static uint8_t ram_log_format_buf[64];
++
++static int ram_log_out(uint8_t *buf, size_t size, void *ctx)
++{
++	size_t space = sizeof(ram_log_area.data) - ram_log_area.len;
++	size_t copy = MIN(size, space);
++
++	ARG_UNUSED(ctx);
++
++	memcpy(&ram_log_area.data[ram_log_area.len], buf, copy);
++	ram_log_area.len += copy;
++
++	if (copy < size) {
++		ram_log_area.overflow = 1;
++	}
++
++	/* Report everything as consumed so the logger does not loop. */
++	return (int)size;
++}
++
++LOG_OUTPUT_DEFINE(ram_log_output, ram_log_out, ram_log_format_buf,
++		  sizeof(ram_log_format_buf));
++
++static void ram_log_process(const struct log_backend *const backend,
++			    union log_msg_generic *msg)
++{
++	uint32_t flags = log_backend_std_get_flags();
++
++	ARG_UNUSED(backend);
++
++	log_output_msg_process(&ram_log_output, &msg->log, flags);
++}
++
++static void ram_log_panic(const struct log_backend *const backend)
++{
++	ARG_UNUSED(backend);
++
++	log_backend_std_panic(&ram_log_output);
++}
++
++static const struct log_backend_api ram_log_api = {
++	.process = ram_log_process,
++	.panic = ram_log_panic,
++};
++
++LOG_BACKEND_DEFINE(ram_log_backend, ram_log_api, true);
+diff --git a/subsys/ipc/open-amp/resource_table.h b/subsys/ipc/open-amp/resource_table.h
+index 54a077d32..2463def0d 100644
+--- a/subsys/ipc/open-amp/resource_table.h
++++ b/subsys/ipc/open-amp/resource_table.h
+@@ -72,9 +72,18 @@ struct fw_resource_table {
+ 	#define CM_TRACE_OFFSET
+ #endif
+ 
++/*
++ * The vdev notifyid must not collide with the vring notifyids (IPCC channel
++ * IDs 0 and 1). With a vdev notifyid of 0 the open-amp master allocates ID 0
++ * for the vdev first and then fails to allocate the same ID for vring0
++ * (remoteproc_allocate_id() returns RSC_NOTIFY_ID_ANY). Reserve
++ * VRING_COUNT (2) for the vdev, leaving 0/1 to the vrings.
++ */
++#define VDEV_NOTIFY_ID		VRING_COUNT
++
+ #define VDEV_ENTRY_HELPER(x)							\
+-	.vdev = {RSC_VDEV, VIRTIO_ID_RPMSG, 0, RPMSG_IPU_C0_FEATURES, 0, 0, 0,	\
+-		VRING_COUNT, {0, 0},},						\
++	.vdev = {RSC_VDEV, VIRTIO_ID_RPMSG, VDEV_NOTIFY_ID,	\
++		RPMSG_IPU_C0_FEATURES, 0, 0, 0, VRING_COUNT, {0, 0},},	\
+ 	.vring0 = {VRING_TX_ADDRESS, VRING_ALIGNMENT, x, VRING0_ID, 0},		\
+ 	.vring1 = {VRING_RX_ADDRESS, VRING_ALIGNMENT, x, VRING1_ID, 0},
+ 
+diff --git a/zephyr_workflow.md b/zephyr_workflow.md
+new file mode 100644
+index 000000000..a68e0f597
+--- /dev/null
++++ b/zephyr_workflow.md
+@@ -0,0 +1,745 @@
++# Zephyr CI/CD 工作流分析报告
++
++> 分析时间：2026-03-26  
++> 分析对象：`/home/wren/zephyrproject/zephyr/.github/workflows/`  
++> 工作流文件总数：40个（含1个 JSON 配置文件）
++
++---
++
++## 目录
++
++1. [总体架构概述](#1-总体架构概述)
++2. [基础设施与运行环境](#2-基础设施与运行环境)
++3. [工作流分类详解](#3-工作流分类详解)
++   - 3.1 [核心代码质量检查（PR触发）](#31-核心代码质量检查pr触发)
++   - 3.2 [构建与功能测试](#32-构建与功能测试)
++   - 3.3 [工具自身测试](#33-工具自身测试)
++   - 3.4 [文档工作流](#34-文档工作流)
++   - 3.5 [发布与版本管理](#35-发布与版本管理)
++   - 3.6 [结果聚合与发布（workflow_run 触发）](#36-结果聚合与发布workflow_run-触发)
++   - 3.7 [项目管理与社区运营](#37-项目管理与社区运营)
++   - 3.8 [统计、监控与维护](#38-统计监控与维护)
++4. [工作流间依赖关系图](#4-工作流间依赖关系图)
++5. [关键设计模式分析](#5-关键设计模式分析)
++6. [完整工作流清单汇总表](#6-完整工作流清单汇总表)
++
++---
++
++## 1. 总体架构概述
++
++Zephyr 项目的 CI/CD 体系采用 **GitHub Actions** 作为基础平台，工作流分为**8大类别**，覆盖从代码提交、构建测试、文档发布、版本发行到社区运营的完整软件生命周期。
++
++### 核心设计原则
++
++| 原则 | 实现方式 |
++|------|---------|
++| **安全第一** | 所有 Action 引用均固定到具体 SHA（如 `actions/checkout@de0fac2e...`），防止供应链攻击 |
++| **最小权限** | 工作流默认 `contents: read`，只在需要时声明 `write` 权限（如 PR评论、Release创建） |
++| **仅官方仓库执行** | 高消耗任务均有 `github.repository_owner == 'zephyrproject-rtos'` 守卫 |
++| **并发控制** | 绝大多数工作流设置 `concurrency` 组，新 push/PR 自动取消旧运行 |
++| **矩阵分片** | Twister 主构建最多分为 200 个并行子集，算力利用率极高 |
++| **层次解耦** | 构建与结果发布分离，发布工作流通过 `workflow_run` 异步触发 |
++
++---
++
++## 2. 基础设施与运行环境
++
++### 2.1 Runner类型
++
++| Runner | 用途 |
++|--------|------|
++| `ubuntu-24.04` | 轻量级任务：合规检查、文档PDF构建、社区管理等 |
++| `group: zephyr-runner-v2-linux-x64-4xlarge` | 计算密集型任务：Twister构建、Clang测试、文档HTML构建、覆盖率等 |
++| `ubuntu-24.04-arm` / `macos-14` / `windows-2022` | 多平台兼容性测试（Hello World、West命令、DTS脚本测试等）|
++
++### 2.2 容器镜像
++
++计算密集型任务统一使用：
++```
++ghcr.io/zephyrproject-rtos/ci-repo-cache:v0.29.0.20260314
++```
++该镜像预装了：
++- Zephyr SDK（多工具链：`arm`、`riscv64`、`x86_64` 等）
++- LLVM 20（路径：`/usr/lib/llvm-20`）
++- BabbleSim（路径：`/opt/bsim/`）
++- 本地仓库缓存（路径：`/repo-cache/zephyrproject/`）
++- ccache（路径：`/node-cache/ccache-zephyr`，使用 Redis 后端共享）
++
++### 2.3 构建加速机制
++
++- **ccache**：编译缓存，使用远端 Redis 集群(`redis://cache-*.keydb-cache.svc.cluster.local`)
++- **仓库缓存克隆**：`git clone --shared /repo-cache/zephyrproject/zephyr .` 减少网络传输
++- **west 缓存路径**：`west update --path-cache /repo-cache/zephyrproject`
++- **pip 缓存**：`cache: pip` + `cache-dependency-path: scripts/requirements-actions.txt`
++
++---
++
++## 3. 工作流分类详解
++
++### 3.1 核心代码质量检查（PR触发）
++
++这类工作流是 PR 合并的"门卫"，覆盖代码规范、证书合规、安全分析等多个维度。
++
++#### `compliance.yml` — PR合规性全面检查
++
++- **触发**：`pull_request`（opened/edited/reopened/synchronize）
++- **运行环境**：`ubuntu-24.04`
++- **核心脚本**：`scripts/ci/check_compliance.py`
++- **检查范围**：
++  - Commit 消息格式（Identity/DCO 签名）
++  - `KconfigBasic` / `SysbuildKconfigBasic` Kconfig 语法（默认排除）
++  - `ClangFormat` 代码格式（作为 warning 级别）
++  - `LicenseAndCopyrightCheck` 许可证声明（作为 warning 级别）
++  - DTS Linter（生成 patch 文件 `dts_linter.patch`）
++  - 其余检查均为 error 级别，失败则阻止合并
++- **区别处理**：Dependabot 的 PR 跳过 `Identity` 检查
++- **依赖**：Node.js（npm 依赖于 `scripts/ci/package-lock.json`）
++
++#### `coding_guidelines.yml` — 编码规范检查
++
++- **触发**：`pull_request`
++- **工具**：安装系统包 `coccinelle`，调用 `scripts/ci/guideline_check.py`
++- **行为**：运行 Coccinelle 语义补丁检查，发现问题则以 `::error` 注释输出
++
++#### `codeql.yml` — CodeQL 安全分析
++
++- **触发**：`push`（main/v*-branch/collab-*）、`pull_request`、`schedule`（每周六）
++- **分析语言矩阵**：
++  - `python`（无需构建）
++  - `actions`（GitHub Actions 工作流文件，使用自定义配置 `.github/codeql/codeql-actions-config.yml`）
++  - `javascript-typescript`（使用自定义配置 `.github/codeql/codeql-js-config.yml`）
++- **查询集**：`security-extended`（高于默认级别）
++- **输出**：安全事件写入 GitHub Code Scanning Dashboard
++
++#### `license_check.yml` — 开源许可证扫描
++
++- **触发**：`pull_request`
++- **工具**：`zephyrproject-rtos/action_scancode`（基于 ScanCode 工具包）
++- **输出**：发现未知许可证则报错
++
++#### `pinned-gh-actions.yml` — GitHub Actions SHA 固定验证
++
++- **触发**：`pull_request`，路径过滤：`.github/workflows/**`
++- **工具**：`zgosalvez/github-actions-ensure-sha-pinned-actions`
++- **目的**：确保所有引用的 Action 都使用 SHA 哈希锁定，防止供应链攻击
++
++#### `pr_metadata_check.yml` — PR 元数据检查
++
++- **触发**：`pull_request`（synchronize/opened/reopened/labeled/unlabeled）
++- **脚本**：`scripts/ci/do_not_merge.py`
++- **功能**：检测 `DNM`（Do Not Merge）类标签，阻止意外合并
++
++#### `doxygen-coverage-delta.yml` — API 文档覆盖率差分检查
++
++- **触发**：`pull_request`，针对 `include/**` 等头文件变更
++- **运行环境**：`ghcr.io/...ci-repo-cache`（4xlarge）
++- **流程**：
++  1. 在 PR 分支上生成 Doxygen 覆盖率 JSON
++  2. 使用 `git worktree` 切换到 target 基础分支（`origin/${BASE_REF}`）生成基准 JSON
++  3. 调用 `scripts/ci/doxygen_coverage_diff.py` 对比，检测新增 API 是否有文档
++  4. `include/zephyr/dt-bindings` 和 `include/zephyr/posix` 路径仅作 warn 处理
++
++#### `errno.yml` — 错误号码一致性检查
++
++- **触发**：`pull_request`，路径：`lib/libc/minimal/include/errno.h` 等
++- **工具**：`scripts/ci/errno.py`，需要完整 Zephyr SDK 环境（`arm-zephyr-eabi`）
++
++#### `manifest.yml` — west manifest 验证
++
++- **触发**：`pull_request_target`（注意：使用 `_target` 变体，拥有 `write` 权限）
++- **工具**：`zephyrproject-rtos/action-manifest`
++- **功能**：
++  - 检测 manifest（`west.yml`）中的仿冒 commit（impostor commits）
++  - 检测新增二进制 Blob，自动打标签（`Binary Blobs Added` / `Binary Blobs Modified`）
++  - 标记 `DNM (manifest)` 等标签
++
++---
++
++### 3.2 构建与功能测试
++
++#### `twister.yaml` — 主构建测试工作流（最核心）
++
++- **触发**：`push`（main/v*-branch/collab-*）、`pull_request`、`schedule`（每周日 02:00 UTC）
++- **运行环境**：`ghcr.io/...ci-repo-cache`（4xlarge 集群 Runner）
++- **架构**：3阶段 Job 流水线
++
++```
++twister-build-prep → twister-build（矩阵并行） → twister-test-results
++                                                        ↓
++                                               twister-status-check（调用 ready-to-merge.yml）
++```
++
++**Stage 1: `twister-build-prep`（准备阶段）**
++- 仅在 `ubuntu-24.04` 运行，消耗资源少
++- 对 PR 事件：调用 `scripts/ci/test_plan.py` 分析 diff，智能计算所需测试节点数（`TWISTER_NODES`），生成 `testplan.json`
++- 计算出 `subset` 数组（矩阵大小）并作为 job output 传递：
++  - PR 模式：最多 `MATRIX_SIZE=10` 个或由 test_plan 计算得出
++  - Push 模式：固定 `PUSH_MATRIX_SIZE=20` 个子集
++  - Weekly Schedule 模式：`WEEKLY_MATRIX_SIZE=200` 个子集
++
++**Stage 2: `twister-build`（并行构建阶段）**
++- 在 `zephyr-runner-v2-linux-x64-4xlarge` 组上运行，每个子集一个 job
++- 使用 ccache（远端 Redis 后端，`CCACHE_REMOTE_ONLY: true`）
++- 按事件类型选择不同 Twister 参数：
++  - PR：`--integration -j 16`（集成测试模式）
++  - Push：`-M --show-footprint --report-filtered -j 16`（展示代码大小）
++  - Weekly：`--build-only --all --show-footprint --report-filtered -j 32`（完整构建）
++- 公共参数 `TWISTER_COMMON`：`--retry-failed 3 --timeout-multiplier 2`
++- 每次构建还通过 BabbleSim 更新到 manifest 指定的版本
++- `subset=1` 时额外运行 `zephyr_module.py --twister-out` 的模块测试
++
++**Stage 3: `twister-test-results`（结果聚合）**
++- 合并所有 `twister.xml` 文件（使用 `junitparser`）
++- 生成 HTML 测试报告（使用 `junit2html`）
++- 通过 `EnricoMi/publish-unit-test-result-action` 发布到 PR Checks
++- Push 事件额外上传 Codecov 测试结果
++- 失败时：调用 `scripts/ci/twister_report_analyzer.py` 生成错误摘要到 Step Summary
++
++**`twister-status-check`**：调用可复用工作流 `ready-to-merge.yml` 进行最终状态判断
++
++#### `clang.yaml` — Clang/LLVM 构建测试
++
++- **触发**：`push`（main/v*-branch/collab-*），**不包含** PR
++- **矩阵**：2个子集并行
++- **工具链**：`LLVM_TOOLCHAIN_PATH=/usr/lib/llvm-20`，`ZEPHYR_TOOLCHAIN_VARIANT=host/llvm`
++- **范围**：仅测试 `native_sim` 平台（`-T tests`）
++- **输出**：上传 XML/JSON 测试结果，通过 `clang-build-results` Job 发布
++
++#### `bsim-tests.yaml` — BabbleSim 仿真测试
++
++- **触发**：`pull_request`，**高度精准的路径过滤**（仅在蓝牙/网络/UART等相关文件变化时触发）
++- **运行环境**：`ghcr.io/...ci-repo-cache`（4xlarge）
++- **核心技术**：使用 `tj-actions/changed-files` 检测具体变更范围，分别判断蓝牙/网络/UART文件是否变更
++- **测试套件**：
++  - `tests/bsim/ci.bt.sh`：蓝牙 BLE 测试
++  - `tests/bsim/ci.net.sh`：网络（OpenThread/IEEE 802.15.4）测试
++  - `tests/bsim/ci.uart.sh`：UART 测试
++- **结果发布**：通过独立的 `bsim-tests-publish.yaml` 工作流异步发布
++
++#### `codecov.yaml` — 代码覆盖率收集
++
++- **触发**：`push`（main/v*-branch/collab-*）
++- **平台矩阵**：`mps2/an385`、`native_sim`、`qemu_x86`、`unit_testing`（4个平台并行）
++- **覆盖率工具**：`gcovr`（JSON 格式输出）
++- **额外功能**（`unit_testing` 平台）：构建 Doxygen API 覆盖率（`coverxygen`）
++- **结果聚合**：`codecov-results` Job 合并4个平台的 JSON，生成 Cobertura XML，上传 Codecov，同时生成维护者级别的覆盖率报告（`scripts/ci/coverage/coverage_analysis.py`）
++
++#### `hello_world_multiplatform.yaml` — 多平台构建验证
++
++- **触发**：`push` 和 `pull_request`（路径：`scripts/**`、`SDK_VERSION` 等）
++- **矩阵**：`ubuntu-24.04` / `ubuntu-24.04-arm` / `macos-14` / `windows-2022`
++- **目的**：验证 SDK 和工具链在各 OS 上能正确构建 `samples/hello_world` 和 `samples/cpp/hello_world`
++- **平台**：`native_sim`、`qemu_cortex_m0`、`qemu_riscv32`、`qemu_riscv64`
++
++---
++
++### 3.3 工具自身测试
++
++这类工作流测试 Zephyr 开发工具（Twister、West、DTS 脚本等）的正确性，与嵌入式代码本身无关。
++
++#### `twister_tests.yml` — Twister 工具单元测试
++
++- **触发**：`push` / `pull_request`，路径：`scripts/pylib/**`、`scripts/twister` 等
++- **矩阵**：Python 3.12 + 3.13
++- **测试范围**：
++  - `scripts/tests/twister`：Twisterlib 内部单元测试（pytest）
++  - `scripts/pylib/pytest-twister-harness/tests`：pytest-twister-harness 测试
++
++#### `twister_tests_blackbox.yml` — Twister 黑盒测试
++
++- **触发**：`pull_request`，路径：`scripts/pylib/twister/**` 等
++- **矩阵**：Python 3.12 + 3.13
++- **特点**：需要完整的 Zephyr SDK 环境（`arm`/`riscv64`/`x86_64` 3个工具链），运行 `scripts/tests/twister_blackbox/`
++- **安装额外依赖**：`lcov`
++
++#### `west_cmds.yml` — West 命令测试
++
++- **触发**：`push` / `pull_request`，路径：`scripts/west-commands.yml`、`scripts/west_commands/**`
++- **矩阵**：Python 3.12 + 3.13，Ubuntu / macOS / Windows 三平台
++- **测试脚本**：`scripts/west_commands/run_tests.py`
++
++#### `devicetree_checks.yml` — DTS 脚本测试
++
++- **触发**：`push` / `pull_request`，路径：`scripts/dts/**`
++- **矩阵**：Python 3.12 + 3.13，Ubuntu / macOS / Windows 三平台
++- **工具**：`tox`，工作目录 `scripts/dts/python-devicetree`
++
++#### `pylib_tests.yml` — Python 库测试
++
++- **触发**：`push` / `pull_request`，路径：`scripts/pylib/build_helpers/**`
++- **矩阵**：Python 3.12 + 3.13
++- **测试**：`scripts/tests/build_helpers`（pytest）
++
++#### `scripts_tests.yml` — 构建脚本测试
++
++- **触发**：`push` / `pull_request`，路径：`scripts/build/**`
++- **矩阵**：Python 3.12 + 3.13
++- **测试**：`scripts/build/`（pytest）
++
++---
++
++### 3.4 文档工作流
++
++文档工作流是 "Build → Publish" 两阶段解耦设计的最典型体现。
++
++#### `doc-build.yml` — 文档构建
++
++- **触发**：
++  - `push`（main、`v*` 标签）
++  - `pull_request`（但增加了文件变更检测，未变更文档则跳过 HTML 构建）
++- **预检 Job：`doc-file-check`**：使用 `tj-actions/changed-files` 检测文档相关文件是否变更
++
++**HTML 构建 Job（`doc-build-html`）**
++- 运行环境：`ghcr.io/...ci-repo-cache`（4xlarge）
++- PR 事件：使用 `html-fast` 目标，加速构建
++- 非 PR 事件（push/tag）：使用完整 `html` 目标
++- 同时构建 API 文档覆盖率（`coverxygen` + `lcov`）
++- 将 HTML 压缩为 `.tar.xz` 上传 artifact
++- PR 模式：输出预览 URL 到 Step Summary
++
++**PDF 构建 Job（`doc-build-pdf`）**
++- 仅在非 PR 事件运行（`if: github.event_name != 'pull_request'`）
++- 安装完整 LaTeX 环境（`texlive-*`）
++- 自行下载 Doxygen 二进制（验证 SHA256）
++
++**状态检查 Job（`doc-build-status-check`）**：调用 `ready-to-merge.yml`
++
++#### `doc-publish.yml` — 正式文档发布
++
++- **触发**：`workflow_run`（Documentation Build 完成，且 event != pull_request）
++- **条件**：仅在 `zephyrproject-rtos/zephyr` 仓库运行
++- **流程**：从 build workflow 下载 artifact，解压，上传到 S3
++  - 主分支 → `s3://docs.zephyrproject.org/latest/`
++  - 版本标签 → `s3://docs.zephyrproject.org/{VERSION}/`
++  - API 文档 → `s3://docs.zephyrproject.org/apidoc/{VERSION}/`
++
++#### `doc-publish-pr.yml` — PR 预览文档发布
++
++- **触发**：`workflow_run`（Documentation Build 完成，且 event == pull_request）
++- **安全验证**：验证 PR 号与 workflow_run head_sha 的对应关系（`carpentries/actions/check-valid-pr`）
++- **目标**：`s3://builds.zephyrproject.org/{repo}/pr/{PR_NUM}/docs`
++
++#### `doxygen-coverage-delta.yml` — API 文档覆盖率差分
++
++已在 [3.1 节](#31-核心代码质量检查pr触发) 中描述。
++
++---
++
++### 3.5 发布与版本管理
++
++#### `release.yml` — 版本发布
++
++- **触发**：`push` 标签（`v*`，但排除 `v*rc*` RC版本）
++- **流程**：
++  1. 运行 REUSE 许可证合规检查，生成 SPDX 文件
++  2. 将 SPDX 文件上传为 artifact
++  3. 在 GitHub 创建 **草稿发布**（`draft: true, prerelease: true`）
++  4. 将 SPDX 文件作为 Release Asset 上传
++- **注意**：Release 为草稿状态，需人工审核后发布
++
++#### `backport.yml` — PR 自动回溯
++
++- **触发**：`pull_request_target`（merged, labeled），仅 `main` 分支
++- **工具**：`zephyrproject-rtos/action-backport`
++- **触发条件**：PR 已合并，且 action 为 `closed` 或 label 名称包含 `backport`
++- **输出**：自动创建到对应 `v*-branch` 的 backport PR
++
++#### `backport_issue_check.yml` — 回溯 PR 关联 Issue 检查
++
++- **触发**：`pull_request_target`，针对 `v*-branch`（稳定版分支）
++- **脚本**：`scripts/release/list_backports.py`
++- **目的**：确保向稳定版分支的 backport PR 有对应的 issue 追踪
++
++#### `footprint-tracking.yml` — 代码大小追踪
++
++- **触发**：
++  - `schedule`（每日 00:50 UTC）
++  - `push`（路径：`VERSION`，分支：main/v*-branch，和版本标签 `v*`）
++- **运行环境**：`ghcr.io/...ci-repo-cache`（4xlarge）
++- **流程**：
++  1. `scripts/footprint/track.py`：按 `plan.txt` 构建并记录各功能模块的代码大小
++  2. 数据上传到 AWS S3（`s3://testing.zephyrproject.org/footprint_data/`）
++  3. `scripts/footprint/pack_as_twister.py`：将大小数据转换为 Twister JSON 格式
++  4. 上传到 Elasticsearch（`elasticsearch.zephyrproject.io`）
++- **用途**：长期跟踪代码大小趋势，支持 size regression 检测
++
++---
++
++### 3.6 结果聚合与发布（workflow_run 触发）
++
++这类工作流是 Zephyr CI 架构中用于解耦"构建"与"发布"的重要模式，因为 `pull_request` 触发的工作流没有 `write` 权限（无法直接创建 Check Run），需要借助 `workflow_run` 事件间接获取权限。
++
++#### `bsim-tests-publish.yaml` — BabbleSim 测试结果发布
++
++- **触发**：`workflow_run`（BabbleSim Tests 完成）
++- **权限**：需要 `checks: write` 权限
++- **功能**：从上游 workflow 下载 artifact，通过 `EnricoMi/publish-unit-test-result-action` 发布测试结果到 GitHub Checks
++- **注意**：使用 `event.json` 正确关联到 PR 上下文（`event_file`/`event_name`）
++
++#### `twister-publish.yaml` — Twister 结果上传 Elasticsearch
++
++- **触发**：`workflow_run`（Run tests with twister 完成，仅 main 分支）
++- **条件**：仅 `push` 和 `schedule` 事件（非 PR）
++- **功能**：将 `twister.json` 上传到：
++  - push 事件 → Elasticsearch 索引 `zephyr-main-ci-push-1`
++  - schedule 事件 → Elasticsearch 索引 `zephyr-main-ci-weekly-1`
++- **工具**：`scripts/ci/upload_test_results_es.py`
++
++---
++
++### 3.7 项目管理与社区运营
++
++#### `assigner.yml` — PR/Issue 自动分配
++
++- **触发**：`pull_request_target`（opened/synchronize/reopened/ready_for_review）和 `issues`（labeled）
++- **工具**：`scripts/ci/set_assignees.py`
++- **机制**：
++  - 读取 `MAINTAINERS.yml` 文件确定负责人
++  - 对于 main 分支 PR，额外获取 PR 版本的 `west.yml` 和 `MAINTAINERS.yml` 判断差异
++  - 调用 `scripts/ci/check_maintainer_changes.py` 检查维护者文件的变更合法性
++- **需要特殊 Token**：使用 `secrets.ZB_PR_ASSIGNER_GITHUB_TOKEN`（机器人账号）
++
++#### `backport_issue_check.yml` / `backport.yml`
++
++已在 [3.5 节](#35-发布与版本管理) 中描述。
++
++#### `ready-to-merge.yml` — 合并就绪判断（可复用工作流）
++
++- **触发**：`workflow_call`（仅作为被调用工作流）
++- **输入参数**：`needs_context`（JSON 字符串，包含所有上游 Job 的结果）
++- **逻辑**：遍历所有 Job 结果，若任何 Job 结果不是 `success` 或 `skipped`，则失败
++- **被以下 workflow 调用**：
++  - `twister.yaml` → `twister-status-check`
++  - `doc-build.yml` → `doc-build-status-check`
++
++#### `stale_issue.yml` — 陈旧 Issue/PR 管理
++
++- **触发**：`schedule`（每日 00:16 UTC）
++- **配置**：
++  - 超过 30 天无活动 → 打 `Stale` 标签
++  - 再过 7 天未响应 → 自动关闭
++  - 豁免 PR 标签：`Blocked`、`In progress`
++  - 豁免 Issue 标签：`In progress`、`Enhancement`、`Feature`、`RFC`、`Meta`、`Process`、`Coverity`
++  - 每次运行最多操作 400 个条目
++
++#### `greet_first_time_contributor.yml` — 欢迎新贡献者
++
++- **触发**：`issues`（opened）、`pull_request_target`（opened/closed）
++- **工具**：`zephyrproject-rtos/action-first-interaction`
++- **功能**：
++  - 首次提 Issue → 发感谢信息
++  - 首次提 PR → 发欢迎信息，介绍贡献流程
++  - 首次 PR 被合并 → 发祝贺信，提供 Zephyr Technical Contributor 徽章申请链接
++
++---
++
++### 3.8 统计、监控与维护
++
++#### `bug_snapshot.yaml` — Bug 快照
++
++- **触发**：`schedule`（每日 00:05 UTC）和 `workflow_dispatch`
++- **功能**：调用 `scripts/make_bugs_pickle.py` 将当前所有开放的 Bug 序列化为 Python pickle 文件（XZ压缩）
++- **存储**：上传到 `s3://builds.zephyrproject.org/zephyr/bug-snapshot/`
++
++#### `issue_count.yml` — Issue 统计追踪
++
++- **触发**：`schedule`（每4小时，10:04 UTC）
++- **配置文件**：`.github/workflows/issues-report-config.json`（按分类统计Issue数量）
++- **输出**：生成 Markdown 报告转 HTML，上传到 `s3://testing.zephyrproject.org/issues/{REPO}/index.html`
++
++#### `stats_merged_prs.yml` — 合并 PR 统计
++
++- **触发**：`pull_request_target`（closed），仅处理已合并的 PR
++- **脚本**：`scripts/ci/stats/merged_prs.py`
++- **输出**：将 PR 统计数据上传到 Elasticsearch（`elasticsearch.zephyrproject.io`），索引由 `vars.PR_STAT_ES_INDEX` 配置
++
++#### `daily_test_version.yml` — 每日测试版本发布
++
++- **触发**：`schedule`（每日 22:50 UTC）
++- **脚本**：`scripts/ci/version_mgr.py --update .`
++- **输出**：将 `versions.json` 上传到 `s3://testing.zephyrproject.org/daily_tests/versions.json`，供外部自动化测试系统获取最新 Zephyr 版本
++
++#### `scorecards.yml` — OpenSSF 安全评分
++
++- **触发**：`branch_protection_rule`、`schedule`（每周六）、`push`（main）
++- **工具**：`ossf/scorecard-action`
++- **功能**：评估项目的供应链安全状态（Branch Protection、依赖更新、代码审查等），将 SARIF 结果上传到 GitHub Code Scanning
++
++#### `stale-workflow-queue-cleanup.yml` — 陈旧工作流清理
++
++- **触发**：`schedule`（每日 15:00 UTC）和 `workflow_dispatch`
++- **功能**：删除队列中等待超过 1 天（86400秒）的 workflow runs，释放资源
++- **工具**：`MajorScruffy/delete-old-workflow-runs`
++
++---
++
++## 4. 工作流间依赖关系图
++
++```
++┌─ Pull Request ────────────────────────────────────────────────────┐
++│                                                                    │
++│  compliance.yml                          [PR 门卫 - 必须通过]      │
++│  coding_guidelines.yml                   [PR 门卫 - 必须通过]      │
++│  pr_metadata_check.yml                   [PR 门卫 - DNM检查]       │
++│  manifest.yml (pull_request_target)      [manifest验证]            │
++│  license_check.yml                       [许可证扫描]              │
++│  doxygen-coverage-delta.yml              [API文档覆盖率]            │
++│  errno.yml                               [路径触发]                │
++│  backport_issue_check.yml (v*-branch)    [稳定版分支]              │
++│                                                                    │
++│  twister.yaml ──────────────────────────────────────────────────┐ │
++│    twister-build-prep                                            │ │
++│      └─→ twister-build [x N 并行子集]                            │ │
++│            └─→ twister-test-results                             │ │
++│                  └─→ twister-status-check                       │ │
++│                        └─→ ready-to-merge.yml (workflow_call)   │ │
++│                                                                  │ │
++│  bsim-tests.yaml ──────────────────────────────────────────────┐│ │
++│    bsim-test                                                    ││ │
++│         │ [完成后，通过 workflow_run 触发]                       ││ │
++│         └──→ bsim-tests-publish.yaml                           ││ │
++│                bsim-test-results                               ││ │
++│                                                                 ││ │
++│  doc-build.yml ────────────────────────────────────────────────┤│ │
++│    doc-file-check → doc-build-html [PR快速模式]                  ││ │
++│                   → doc-build-status-check                      ││ │
++│                         └─→ ready-to-merge.yml                  ││ │
++│         │ [完成后，通过 workflow_run 触发]                       ││ │
++│         └──→ doc-publish-pr.yml → S3 (builds.zephyrproject.org)││ │
++└──────────────────────────────────────────────────────────────────┼┼─┘
++                                                                   ││
++┌─ Push to main/v*-branch ──────────────────────────────────────┐  ││
++│                                                               │  ││
++│  twister.yaml ──────────────────────────────────────────────┐│  ││
++│    [Push模式: 20个并行子集]                                   ││  ││
++│         │ [完成后，通过 workflow_run 触发]                    ││  ││
++│         └──→ twister-publish.yaml → Elasticsearch            ││  ││
++│                                                               ││  ││
++│  clang.yaml [2个并行子集, LLVM工具链]                         ││  ││
++│  codecov.yaml [4平台并行: 代码覆盖率+Doxygen覆盖率]           ││  ││
++│  hello_world_multiplatform.yaml [4 OS并行]                    ││  ││
++│  footprint-tracking.yml [代码大小] → S3 + Elasticsearch       ││  ││
++│  codeql.yml [Python/Actions/JS安全分析]                        ││  ││
++│                                                               ││  ││
++│  doc-build.yml ─────────────────────────────────────────────┐││  ││
++│    doc-file-check → doc-build-html [完整模式]                ││││  ││
++│                  → doc-build-pdf [LaTeX]                     ││││  ││
++│         │ [完成后，通过 workflow_run 触发]                    ││││  ││
++│         └──→ doc-publish.yml → S3 (docs.zephyrproject.org)   ││││  ││
++└───────────────────────────────────────────────────────────────┼┼┤  ││
++                                                                │││  ││
++┌─ Tag (v*) ────────────────────────────────────────────────────┤    ││
++│  release.yml → SPDX生成 → GitHub Draft Release               │    ││
++│  footprint-tracking.yml                                       │    ││
++└───────────────────────────────────────────────────────────────┘    ││
++                                                                      ││
++┌─ Schedule ───────────────────────────────────────────────────────┐ ││
++│  twister.yaml [Weekly, 200个子集]                                │ ││
++│    └──→ twister-publish.yaml → Elasticsearch (weekly索引)       │ ││
++│  stale_issue.yml [每日]           bug_snapshot.yaml [每日]       │ ││
++│  issue_count.yml [每4小时]        daily_test_version.yml [每日]  │ ││
++│  stale-workflow-queue-cleanup.yml [每日]                         │ ││
++│  footprint-tracking.yml [每日]    scorecards.yml [每周六]        │ ││
++│  codeql.yml [每周六]                                             │ ││
++└──────────────────────────────────────────────────────────────────┘ ││
++                                                                      ││
++┌─ PR Merged (pull_request_target closed) ───────────────────────────┘│
++│  backport.yml → 自动创建 backport PR 到 v*-branch                   │
++│  stats_merged_prs.yml → Elasticsearch                               │
++│  greet_first_time_contributor.yml [合并祝贺]                        │
++└─────────────────────────────────────────────────────────────────────┘
++
++┌─ 可复用工作流（被 workflow_call 调用）──────────────────────────────┐
++│  ready-to-merge.yml                                                │
++│    ← twister.yaml (twister-status-check)                           │
++│    ← doc-build.yml (doc-build-status-check)                        │
++└────────────────────────────────────────────────────────────────────┘
++```
++
++---
++
++## 5. 关键设计模式分析
++
++### 5.1 测试矩阵动态分片（Twister 智能调度）
++
++Zephyr 的 Twister 工作流不是简单的固定矩阵，而是动态计算测试分片数量：
++
++```
++PR 提交
++  ↓
++test_plan.py 分析 diff（仅分析变更文件影响的测试用例）
++  ↓
++若变更影响小 → 分配 10 个构建节点（快速反馈）
++若变更影响大 → 分配更多节点（确保全覆盖）
++  ↓
++每个节点运行 900 个测试用例（TESTS_PER_BUILDER=900）
++  ↓
++汇总结果
++```
++
++Weekly Schedule 使用 200 个节点做全量测试，每次 push 用 20 个节点，PR 则按需调整（最少 10 个）。
++
++### 5.2 构建-发布解耦（workflow_run 模式）
++
++PR 构建工作流（`pull_request` 触发）默认只有 `contents: read` 权限，无法创建 GitHub Check Run 或评论 PR。Zephyr 采用了两步解耦：
++
++```
++Step 1: doc-build.yml
++  触发：pull_request（低权限）
++  → 构建文档，upload artifact（含 pr_num 文件）
++  
++Step 2: doc-publish-pr.yml
++  触发：workflow_run（高权限，因为是仓库级别触发）
++  → 下载 artifact，验证 PR 号安全性，发布到 S3
++```
++
++这解决了 GitHub Actions 的"fork PR 权限限制"问题，同时保证安全性（pr_num 验证防止路径遍历）。
++
++### 5.3 分层 Status Check（ready-to-merge.yml）
++
++`ready-to-merge.yml` 是一个纯粹的"状态聚合"工作流：
++
++```yaml
++# 调用方（twister.yaml）
++twister-status-check:
++  uses: ./.github/workflows/ready-to-merge.yml
++  with:
++    needs_context: ${{ toJson(needs) }}  # 传入所有依赖Job的状态
++
++# ready-to-merge.yml 内部
++# 遍历所有job，如有失败则报错
++```
++
++通过这种设计，GitHub Branch Protection Rules 只需要保护一个 `all jobs passed` Check，而不是维护一个不断增长的check列表。
++
++### 5.4 路径感知的条件执行
++
++BabbleSim 测试是路径感知条件执行的典型例子：
++
++```yaml
++# 先检测变更文件
++- uses: tj-actions/changed-files
++  id: check-bluetooth-files
++  with:
++    files: |
++      samples/bluetooth/
++      subsys/bluetooth/
++
++# 再按需执行
++- name: Run Bluetooth Tests with BSIM
++  if: steps.check-bluetooth-files.outputs.any_modified == 'true' || 
++      steps.check-common-files.outputs.any_modified == 'true'
++  run: tests/bsim/ci.bt.sh
++```
++
++这避免了单独修改文档时也跑蓝牙测试的资源浪费。
++
++### 5.5 供应链安全加固
++
++Zephyr 在供应链安全上做了多层防护：
++
++| 措施 | 实现 |
++|------|------|
++| Action SHA 固定 | 所有 Action 以 SHA 哈希引用，`pinned-gh-actions.yml` 自动检查 |
++| 最小权限原则 | 每个 job 只声明最小需要的 permission |
++| `pull_request_target` 谨慎使用 | 仅用于需要写权限的场景，且有安全判断 |
++| OpenSSF Scorecard | `scorecards.yml` 定期评估整体安全态势 |
++| CodeQL 分析 | 对 Python、JS、Actions 代码做静态安全扫描 |
++| REUSE 合规 | 发布时运行 REUSE 工具生成 SPDX SBOM |
++
++### 5.6 数据持久化与外部系统集成
++
++Zephyr CI 将结果数据推送到多个外部系统：
++
++```
++测试结果 → Elasticsearch (elasticsearch.zephyrproject.io)
++            ├─ twister-publish.yaml (twister测试)
++            ├─  stats_merged_prs.yml (PR统计)
++            └─ footprint-tracking.yml (代码大小)
++
++文档/数据 → AWS S3
++            ├─ docs.zephyrproject.org (正式文档)
++            ├─ builds.zephyrproject.org (PR预览文档, Bug快照)
++            └─ testing.zephyrproject.org (测试版本, Issue统计, 大小数据)
++
++代码覆盖率 → Codecov (app.codecov.io)
++              ├─ 单元测试覆盖率 (flag: unittests-coverage)
++              └─ Doxygen API覆盖率 (flag: doxygen-coverage)
++
++安全扫描 → GitHub Code Scanning
++            ├─ CodeQL (Python/JS/Actions)
++            └─ OpenSSF Scorecard (SARIF格式)
++```
++
++---
++
++## 6. 完整工作流清单汇总表
++
++| 文件名 | 工作流名称 | 主要触发事件 | 核心功能 | 资源需求 |
++|--------|-----------|-------------|---------|---------|
++| `twister.yaml` | Run tests with twister | push/PR/schedule | 主构建测试（矩阵最大200节点） | 高（4xlarge集群） |
++| `clang.yaml` | Build with Clang/LLVM | push | Clang/LLVM构建测试 | 高（4xlarge集群） |
++| `bsim-tests.yaml` | BabbleSim Tests | PR（路径触发） | BLE/网络仿真测试 | 高（4xlarge集群） |
++| `codecov.yaml` | Code Coverage with codecov | push | 代码覆盖率收集 | 高（4xlarge集群） |
++| `compliance.yml` | Compliance Checks | PR | commit格式/许可证/DCO检查 | 低 |
++| `coding_guidelines.yml` | Coding Guidelines | PR | Coccinelle代码规范检查 | 低 |
++| `codeql.yml` | CodeQL | push/PR/schedule | 静态安全分析 | 低 |
++| `license_check.yml` | Scancode | PR | 开源许可证扫描 | 低 |
++| `pinned-gh-actions.yml` | Check SHA-pinned GitHub Actions | PR（工作流文件变更） | Actions SHA固定检查 | 低 |
++| `pr_metadata_check.yml` | PR Metadata Check | PR | DNM标签等元数据检查 | 低 |
++| `doxygen-coverage-delta.yml` | Doxygen Coverage Delta Check | PR（include变更） | API文档覆盖率差分 | 高（4xlarge集群） |
++| `errno.yml` | Error numbers | PR（errno.h变更） | errno错误码一致性 | 低 |
++| `manifest.yml` | Manifest | pull_request_target | west.yml文件验证 | 低 |
++| `doc-build.yml` | Documentation Build | push/PR | HTML+PDF文档构建 | 高（HTML）/低（PDF） |
++| `doc-publish.yml` | Documentation Publish | workflow_run | 正式文档发布到S3 | 低 |
++| `doc-publish-pr.yml` | Documentation Publish (PR) | workflow_run | PR预览文档发布到S3 | 低 |
++| `release.yml` | Create a Release | push tag (v*) | GitHub Release创建 | 低 |
++| `backport.yml` | Backport | pull_request_target (merged) | 自动创建backport PR | 低 |
++| `backport_issue_check.yml` | Backport Issue Check | pull_request_target (v*-branch) | backport issue追踪检查 | 低 |
++| `footprint-tracking.yml` | Footprint Tracking | schedule/push | 代码大小追踪 | 高（4xlarge集群） |
++| `hello_world_multiplatform.yaml` | Hello World (Multiplatform) | push/PR | 多OS平台构建验证 | 中（多OS矩阵） |
++| `twister_tests.yml` | Twister TestSuite | push/PR（scripts变更） | Twister工具单元测试 | 低 |
++| `twister_tests_blackbox.yml` | Twister BlackBox TestSuite | PR（scripts变更） | Twister工具黑盒测试 | 低 |
++| `west_cmds.yml` | Zephyr West Command Tests | push/PR | West命令跨平台测试 | 低（多OS矩阵） |
++| `devicetree_checks.yml` | Devicetree script tests | push/PR（dts脚本变更） | DTS脚本跨平台测试 | 低（多OS矩阵） |
++| `pylib_tests.yml` | Misc. Pylib Scripts TestSuite | push/PR | Python库单元测试 | 低 |
++| `scripts_tests.yml` | Scripts tests | push/PR（scripts/build变更） | 构建脚本单元测试 | 低 |
++| `bsim-tests-publish.yaml` | Publish BabbleSim Tests Results | workflow_run | BabbleSim结果发布到Checks | 低 |
++| `twister-publish.yaml` | Publish Twister Test Results | workflow_run（main分支） | Twister结果上传Elasticsearch | 低 |
++| `assigner.yml` | Pull Request/Issue Assigner | pull_request_target/issues | PR/Issue自动分配维护者 | 低 |
++| `ready-to-merge.yml` | ready to merge | workflow_call | 聚合Job状态（可复用工作流） | 低 |
++| `stale_issue.yml` | Close stale pull requests/issues | schedule（每日） | 陈旧Issue/PR清理 | 低 |
++| `greet_first_time_contributor.yml` | Greet first time contributor | issues/pull_request_target | 欢迎新贡献者 | 低 |
++| `bug_snapshot.yaml` | Bug Snapshot | schedule（每日）/dispatch | Bug快照到S3 | 低 |
++| `issue_count.yml` | Issue Tracker | schedule（每4小时） | Issue统计到S3 | 低 |
++| `stats_merged_prs.yml` | Merged PR stats | pull_request_target (closed) | 合并PR统计到Elasticsearch | 低 |
++| `daily_test_version.yml` | Publish commit for daily testing | schedule（每日） | 每日测试版本发布到S3 | 低 |
++| `scorecards.yml` | Scorecards supply-chain security | branch_protection/schedule/push | OpenSSF安全评分 | 低 |
++| `stale-workflow-queue-cleanup.yml` | Stale Workflow Queue Cleanup | schedule（每日）/dispatch | 清理过期排队Workflow | 低 |
++
++---
++
++## 附录：关键脚本文件索引
++
++| 脚本路径 | 调用工作流 | 功能 |
++|---------|-----------|------|
++| `scripts/ci/check_compliance.py` | compliance.yml | PR合规性检查主脚本 |
++| `scripts/ci/guideline_check.py` | coding_guidelines.yml | 编码规范检查 |
++| `scripts/ci/test_plan.py` | twister.yaml | 智能测试计划生成 |
++| `scripts/ci/set_assignees.py` | assigner.yml | 自动分配维护者 |
++| `scripts/ci/check_maintainer_changes.py` | assigner.yml | 维护者文件变更检查 |
++| `scripts/ci/do_not_merge.py` | pr_metadata_check.yml | DNM元数据检查 |
++| `scripts/ci/twister_report_analyzer.py` | twister.yaml | 测试报告错误分析 |
++| `scripts/ci/upload_test_results_es.py` | twister-publish.yaml, footprint-tracking.yml | Elasticsearch数据上传 |
++| `scripts/ci/version_mgr.py` | daily_test_version.yml | 版本管理 |
++| `scripts/ci/errno.py` | errno.yml | errno一致性检查 |
++| `scripts/ci/doxygen_coverage_diff.py` | doxygen-coverage-delta.yml | API文档覆盖率差分 |
++| `scripts/ci/coverage/coverage_analysis.py` | codecov.yaml | 覆盖率分析报告生成 |
++| `scripts/ci/stats/merged_prs.py` | stats_merged_prs.yml | PR统计数据 |
++| `scripts/footprint/track.py` | footprint-tracking.yml | 代码大小追踪 |
++| `scripts/footprint/pack_as_twister.py` | footprint-tracking.yml | 大小数据转Twister格式 |
++| `scripts/release/list_backports.py` | backport_issue_check.yml | backport issue检查 |
++| `scripts/make_bugs_pickle.py` | bug_snapshot.yaml | Bug快照生成 |
++| `tests/bsim/ci.bt.sh` | bsim-tests.yaml | 蓝牙BabbleSim测试脚本 |
++| `tests/bsim/ci.net.sh` | bsim-tests.yaml | 网络BabbleSim测试脚本 |
++| `tests/bsim/ci.uart.sh` | bsim-tests.yaml | UART BabbleSim测试脚本 |

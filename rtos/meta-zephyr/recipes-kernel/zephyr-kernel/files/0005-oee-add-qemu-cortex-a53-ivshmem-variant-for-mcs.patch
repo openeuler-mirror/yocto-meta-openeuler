@@ -1,0 +1,186 @@
+From fe6e5fa1543823fd109e2908e53e27f354cc4005 Mon Sep 17 00:00:00 2001
+From: Wayne Ren <renwei@kylinos.cn>
+Date: Sun, 1 Nov 2026 21:32:38 +0800
+Subject: [PATCH 5/8] oee: add qemu cortex-a53 ivshmem variant for mcs
+
+The variant models the jailhouse inmate cell: 10M of RAM at
+0x7a000000, the virtual ECAM at 0x8e00000 and the ivshmem-v2
+device behind it. INTx pins 1-4 map to GIC SPIs 108-111, which
+the cell exposes as GIC INTIDs 140-143.
+
+There is no IPM mailbox or shared memory carve-out on this variant.
+The sample uses the ivshmem R/W section and the RPMsg shell owns
+rpmsg-tty, so disable the sample echo endpoint.
+
+Co-Authored-By: DeepSeek-Flash
+Signed-off-by: Wayne Ren <renwei@kylinos.cn>
+---
+ boards/qemu/cortex_a53/board.yml              |  1 +
+ ...emu_cortex_a53_qemu_cortex_a53_ivshmem.dts | 80 +++++++++++++++++++
+ ...rtex_a53_qemu_cortex_a53_ivshmem_defconfig | 44 ++++++++++
+ ...mu_cortex_a53_qemu_cortex_a53_ivshmem.conf |  9 +++
+ 4 files changed, 134 insertions(+)
+ create mode 100644 boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_ivshmem.dts
+ create mode 100644 boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_ivshmem_defconfig
+ create mode 100644 samples/subsys/ipc/openamp_rsc_table/boards/qemu_cortex_a53_qemu_cortex_a53_ivshmem.conf
+
+diff --git a/boards/qemu/cortex_a53/board.yml b/boards/qemu/cortex_a53/board.yml
+index a711ea37a..4cddb8905 100644
+--- a/boards/qemu/cortex_a53/board.yml
++++ b/boards/qemu/cortex_a53/board.yml
+@@ -8,3 +8,4 @@ board:
+     - name: smp
+     - name: xip
+     - name: remote
++    - name: ivshmem
+diff --git a/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_ivshmem.dts b/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_ivshmem.dts
+new file mode 100644
+index 000000000..9f484e279
+--- /dev/null
++++ b/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_ivshmem.dts
+@@ -0,0 +1,80 @@
++/*
++ * Copyright (c) 2019 Carlo Caione <ccaione@baylibre.com>
++ * Copyright (c) 2026 openEuler Embedded
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++/dts-v1/;
++#include <arm64/qemu/qemu-virt-a53.dtsi>
++
++/ {
++	model = "QEMU Cortex-A53 (MCS jailhouse)";
++	compatible = "qemu,arm-cortex-a53";
++
++	psci {
++		compatible = "arm,psci-0.2";
++		method = "hvc";
++	};
++
++	chosen {
++		zephyr,sram = &sram1;
++		/* uart0 is shared with Linux, the rpmsg shell is the console */
++		zephyr,console = &uart0;
++		zephyr,flash = &flash0;
++		zephyr,pcie-controller = &pcie_jailhouse;
++	};
++
++	soc {
++		/* Subset of client_os_reserved@7a000000 used by the firmware. */
++		sram1: memory@7a000000 {
++			compatible = "mmio-sram";
++			reg = <0x0 0x7a000000 0x0 DT_SIZE_M(10)>;
++		};
++
++		/*
++		 * Jailhouse exposes ivshmem through the virtual ECAM configured
++		 * in the root cell.
++		 */
++		pcie_jailhouse: pcie@8e00000 {
++			compatible = "pci-host-ecam-generic";
++			device_type = "pci";
++			reg = <0x00 0x08e00000 0x00 0x100000>;
++			#address-cells = <0x03>;
++			#size-cells = <0x02>;
++			ranges = <0x02000000 0x00 0x10000000 0x00 0x10000000 0x00 0x10000>;
++			#interrupt-cells = <0x01>;
++			interrupt-map-mask = <0x00 0x00 0x00 0x07>;
++			interrupt-map = <
++				0x00 0x00 0x00 1 &gic 0 0 GIC_SPI 108 IRQ_TYPE_EDGE IRQ_DEFAULT_PRIORITY
++				0x00 0x00 0x00 2 &gic 0 0 GIC_SPI 109 IRQ_TYPE_EDGE IRQ_DEFAULT_PRIORITY
++				0x00 0x00 0x00 3 &gic 0 0 GIC_SPI 110 IRQ_TYPE_EDGE IRQ_DEFAULT_PRIORITY
++				0x00 0x00 0x00 4 &gic 0 0 GIC_SPI 111 IRQ_TYPE_EDGE IRQ_DEFAULT_PRIORITY>;
++			bus-range = <0x00 0x00>;
++		};
++	};
++};
++
++&uart0 {
++	status = "okay";
++	current-speed = <115200>;
++};
++
++&pcie {
++	status = "disabled";
++};
++
++&pcie_jailhouse {
++	ivshmem0: ivshmem@0 {
++		compatible = "qemu,ivshmem";
++		ivshmem-v2;
++		vendor-id = <0x110A>;           /* Siemens */
++		device-id = <0x4106>;           /* IVSHMEM */
++		class-rev = <0xFF400100>;       /* PCI_CLASS_OTHERS | IVSHMEM_PROTO_RPMSG */
++		class-rev-mask = <0xFFFFFF00>;  /* PCI_CLASS_MASK | IVSHMEM_PROTO_MASK */
++		interrupt-parent = <&pcie_jailhouse>;
++		interrupts = <1 2 3 4>;
++		reg = <0x00 0x00 0x00 0x00 0x01>;
++		status = "okay";
++	};
++};
+diff --git a/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_ivshmem_defconfig b/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_ivshmem_defconfig
+new file mode 100644
+index 000000000..7f3fcb235
+--- /dev/null
++++ b/boards/qemu/cortex_a53/qemu_cortex_a53_qemu_cortex_a53_ivshmem_defconfig
+@@ -0,0 +1,44 @@
++# Copyright (c) 2019 Carlo Caione <ccaione@baylibre.com>
++# Copyright (c) 2026 openEuler Embedded
++# SPDX-License-Identifier: Apache-2.0
++
++CONFIG_ARM_ARCH_TIMER=y
++CONFIG_QEMU_ICOUNT=n
++
++# Cache management
++CONFIG_CACHE_MANAGEMENT=y
++
++# Enable UART driver
++CONFIG_SERIAL=y
++
++# Enable console
++CONFIG_CONSOLE=y
++# no early console, the RPMsg shell is used instead
++CONFIG_BOOT_BANNER=n
++CONFIG_EARLY_CONSOLE=n
++CONFIG_UART_CONSOLE=y
++CONFIG_PRINTK=n
++
++# to use remote, must be in Non-Secure world
++CONFIG_ARMV8_A_NS=y
++
++# OpenAMP slave, notified through an ivshmem doorbell
++CONFIG_OPENAMP=y
++CONFIG_OPENAMP_MASTER=n
++CONFIG_OPENAMP_WITH_DCACHE=y
++CONFIG_OPENAMP_RSC_TABLE=y
++CONFIG_OPENAMP_RSC_TABLE_NUM_RPMSG_BUFF=8
++
++# k_poll() is used by the ivshmem interrupt handler
++CONFIG_POLL=y
++
++# ivshmem is exposed through the jailhouse virtual PCI ECAM
++CONFIG_PCIE=y
++CONFIG_PCIE_CONTROLLER=y
++CONFIG_PCIE_ECAM=y
++
++CONFIG_VIRTUALIZATION=y
++CONFIG_IVSHMEM=y
++CONFIG_IVSHMEM_V2=y
++CONFIG_IVSHMEM_DOORBELL=y
++CONFIG_DYNAMIC_INTERRUPTS=y
+diff --git a/samples/subsys/ipc/openamp_rsc_table/boards/qemu_cortex_a53_qemu_cortex_a53_ivshmem.conf b/samples/subsys/ipc/openamp_rsc_table/boards/qemu_cortex_a53_qemu_cortex_a53_ivshmem.conf
+new file mode 100644
+index 000000000..e440e665c
+--- /dev/null
++++ b/samples/subsys/ipc/openamp_rsc_table/boards/qemu_cortex_a53_qemu_cortex_a53_ivshmem.conf
+@@ -0,0 +1,9 @@
++# The Jailhouse inmate has no IPM device, RPMsg runs over ivshmem-v2.
++CONFIG_IPM=n
++CONFIG_OPENAMP_RSC_TABLE_IVSHMEM=y
++
++# The RPMsg shell owns the "rpmsg-tty" service.
++CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO=n
++CONFIG_SHELL_RPMSG_INIT_LOG_LEVEL_NONE=y
++CONFIG_SHELL_BACKEND_RPMSG_FORCE_TX_BLOCKING_MODE=y
++CONFIG_HEAP_MEM_POOL_SIZE=4096

@@ -10,17 +10,21 @@ ZEPHYR_INSTALL_DIR = "${nonarch_base_libdir}/firmware"
 
 do_install() {
 
-    install -d ${D}/${ZEPHYR_INSTALL_DIR}
-    install -D ${B}/zephyr/${ZEPHYR_MAKE_OUTPUT} ${D}/${ZEPHYR_INSTALL_DIR}
+    install -d ${D}${ZEPHYR_INSTALL_DIR}
+
+    # The mica client configuration and the Xen domain configuration refer to
+    # /lib/firmware/zephyr.elf and zephyr.bin, whatever the application names
+    # its build output.
+    install -D ${B}/zephyr/${ZEPHYR_MAKE_OUTPUT} ${D}${ZEPHYR_INSTALL_DIR}/zephyr.elf
 
     if [ -f ${B}/zephyr/${ZEPHYR_MAKE_BIN_OUTPUT} ]
     then
-      install -D ${B}/zephyr/${ZEPHYR_MAKE_BIN_OUTPUT} ${D}/${ZEPHYR_INSTALL_DIR}
+      install -D ${B}/zephyr/${ZEPHYR_MAKE_BIN_OUTPUT} ${D}${ZEPHYR_INSTALL_DIR}/zephyr.bin
     fi
 
     if [ -f ${B}/zephyr/${ZEPHYR_MAKE_EFI_OUTPUT} ]
     then
-      install -D ${B}/zephyr/${ZEPHYR_MAKE_EFI_OUTPUT} ${D}/${ZEPHYR_INSTALL_DIR}
+      install -D ${B}/zephyr/${ZEPHYR_MAKE_EFI_OUTPUT} ${D}${ZEPHYR_INSTALL_DIR}/zephyr.efi
     fi
 }
 FILES:${PN} = "${ZEPHYR_INSTALL_DIR}"

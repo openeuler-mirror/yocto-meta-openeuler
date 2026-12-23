@@ -1,0 +1,301 @@
+From f3c4a47d8064182ef1a7e9bffd44a8c0ede6e286 Mon Sep 17 00:00:00 2001
+From: Wayne Ren <renwei@kylinos.cn>
+Date: Sun, 1 Nov 2026 21:32:34 +0800
+Subject: [PATCH 4/8] oee: add ivshmem rpmsg transport for openamp_rsc_table
+
+Jailhouse exposes the client transport over an ivshmem-v2 virtual
+PCI device instead of an IPM mailbox. Map the R/W section and use
+OpenAMP directly: the master stores its resource table copy on the
+first page, the vring and buffer pool occupies the following pages.
+
+The ivshmem mapping must be direct mapped because the virtio vring
+addresses programmed by the master are physical addresses. Also skip
+zero sized output section mappings, which jailhouse cells describe
+for unused peer regions and k_mem_map_phys_bare() rejects.
+
+The new sample option registers a k_poll signal for vector 0 and
+kicks the peer with ivshmem_int_peer() so the RPMsg shell works
+unchanged.
+
+Co-Authored-By: DeepSeek-Flash
+Signed-off-by: Wayne Ren <renwei@kylinos.cn>
+---
+ drivers/virtualization/virt_ivshmem.c         | 19 +++-
+ samples/subsys/ipc/openamp_rsc_table/Kconfig  | 13 +++
+ .../ipc/openamp_rsc_table/src/main_remote.c   | 91 +++++++++++++++++++
+ 3 files changed, 118 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/virtualization/virt_ivshmem.c b/drivers/virtualization/virt_ivshmem.c
+index 205d9efe1..5d325aa46 100644
+--- a/drivers/virtualization/virt_ivshmem.c
++++ b/drivers/virtualization/virt_ivshmem.c
+@@ -221,7 +221,7 @@ static bool ivshmem_configure(const struct device *dev)
+ 		}
+ 		k_mem_map_phys_bare((uint8_t **)&data->state_table_shmem,
+ 				    shmem_phys_addr, state_table_size,
+-				    K_MEM_CACHE_WB | K_MEM_PERM_USER);
++				    K_MEM_CACHE_WB | K_MEM_PERM_USER | K_MEM_DIRECT_MAP);
+ 
+ 		/* R/W section (optional) */
+ 		cap_pos = vendor_cap + IVSHMEM_CFG_RW_SECTION_SZ / 4;
+@@ -232,7 +232,8 @@ static bool ivshmem_configure(const struct device *dev)
+ 			k_mem_map_phys_bare((uint8_t **)&data->rw_section_shmem,
+ 					    shmem_phys_addr + rw_section_offset,
+ 					    data->rw_section_size,
+-					    K_MEM_CACHE_WB | K_MEM_PERM_RW | K_MEM_PERM_USER);
++					    K_MEM_CACHE_WB | K_MEM_PERM_RW | K_MEM_PERM_USER |
++					    K_MEM_DIRECT_MAP);
+ 		}
+ 
+ 		/* Output sections */
+@@ -250,8 +251,15 @@ static bool ivshmem_configure(const struct device *dev)
+ 			if (i == regs->id) {
+ 				flags |= K_MEM_PERM_RW;
+ 			}
+-			k_mem_map_phys_bare((uint8_t **)&data->output_section_shmem[i],
+-					    phys_addr, data->output_section_size, flags);
++			/*
++			 * k_mem_map_phys_bare() rejects a zero-sized mapping.
++			 * Jailhouse cells may describe unused output sections
++			 * with a size of 0.
++			 */
++			if (data->output_section_size > 0) {
++				k_mem_map_phys_bare((uint8_t **)&data->output_section_shmem[i],
++						    phys_addr, data->output_section_size, flags);
++			}
+ 		}
+ 
+ 		data->size = output_section_offset +
+@@ -276,7 +284,8 @@ static bool ivshmem_configure(const struct device *dev)
+ 
+ 		k_mem_map_phys_bare((uint8_t **)&data->shmem,
+ 				    shmem_phys_addr, data->size,
+-				    K_MEM_CACHE_WB | K_MEM_PERM_RW | K_MEM_PERM_USER);
++				    K_MEM_CACHE_WB | K_MEM_PERM_RW | K_MEM_PERM_USER |
++				    K_MEM_DIRECT_MAP);
+ 	}
+ 
+ 	if (msi_x_bar_present) {
+diff --git a/samples/subsys/ipc/openamp_rsc_table/Kconfig b/samples/subsys/ipc/openamp_rsc_table/Kconfig
+index 75e42c39c..3988cb49a 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/Kconfig
++++ b/samples/subsys/ipc/openamp_rsc_table/Kconfig
+@@ -16,6 +16,7 @@ config OPENAMP_RSC_TABLE_TTY_ECHO
+ config OPENAMP_RSC_TABLE_MCS_CTRL
+ 	bool "Handle MCS baremetal control IPIs"
+ 	depends on OPENAMP
++	depends on !OPENAMP_RSC_TABLE_IVSHMEM
+ 	help
+ 	  React to the CPU off and reset status values the Linux MCS master
+ 	  writes into the resource table before it kicks the remote: power the
+@@ -24,4 +25,16 @@ config OPENAMP_RSC_TABLE_MCS_CTRL
+ 
+ 	  Enable this when the firmware runs under mcs_km.
+ 
++config OPENAMP_RSC_TABLE_IVSHMEM
++	bool "Carry RPMsg over an ivshmem-v2 read/write section"
++	depends on OPENAMP
++	depends on IVSHMEM_V2
++	help
++	  Use the read/write section of an ivshmem-v2 device as the RPMsg
++	  transport instead of an IPM based shared memory carve-out. The
++	  master stores its resource table copy on the first page of the
++	  section, the RPMsg shared memory pool starts on the following page.
++
++	  Enable this when the firmware runs as a Jailhouse inmate.
++
+ source "Kconfig.zephyr"
+diff --git a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+index 15283e3a4..20576a728 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
++++ b/samples/subsys/ipc/openamp_rsc_table/src/main_remote.c
+@@ -10,7 +10,11 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++#include <zephyr/drivers/virtualization/ivshmem.h>
++#else
+ #include <zephyr/drivers/ipm.h>
++#endif
+ 
+ #if defined(CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL)
+ #include <zephyr/cache.h>
+@@ -32,6 +36,7 @@ LOG_MODULE_REGISTER(openamp_rsc_table);
+ 
+ #define SHM_DEVICE_NAME	"shm"
+ 
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
+ #if !DT_HAS_CHOSEN(zephyr_ipc_shm)
+ #error "Sample requires definition of shared memory for rpmsg"
+ #endif
+@@ -47,6 +52,7 @@ LOG_MODULE_REGISTER(openamp_rsc_table);
+ #define SHM_NODE		DT_CHOSEN(zephyr_ipc_shm)
+ #define SHM_START_ADDR	DT_REG_ADDR(SHM_NODE)
+ #define SHM_SIZE		DT_REG_SIZE(SHM_NODE)
++#endif /* !CONFIG_OPENAMP_RSC_TABLE_IVSHMEM */
+ 
+ #define APP_TASK_STACK_SIZE (1024)
+ 
+@@ -65,10 +71,21 @@ static struct k_thread thread_rp__client_data;
+ static struct k_thread thread_tty_data;
+ #endif
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++static const struct device *const ivshmem_dev =
++	DEVICE_DT_GET(DT_NODELABEL(ivshmem0));
++
++static struct k_poll_signal ivshmem_signal;
++static struct k_poll_event ivshmem_event = K_POLL_EVENT_INITIALIZER(
++	K_POLL_TYPE_SIGNAL, K_POLL_MODE_NOTIFY_ONLY, &ivshmem_signal);
++
++static metal_phys_addr_t shm_physmap;
++#else
+ static const struct device *const ipm_handle =
+ 	DEVICE_DT_GET(DT_CHOSEN(zephyr_ipc));
+ 
+ static metal_phys_addr_t shm_physmap = SHM_START_ADDR;
++#endif
+ static metal_phys_addr_t rsc_tab_physmap;
+ 
+ static struct metal_io_region shm_io_data; /* shared memory */
+@@ -100,7 +117,9 @@ static unsigned int tty_msg_head;
+ static unsigned int tty_msg_tail;
+ #endif
+ 
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
+ static K_SEM_DEFINE(data_sem, 0, 1);
++#endif
+ static K_SEM_DEFINE(data_sc_sem, 0, 1);
+ #if defined(CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO)
+ static K_SEM_DEFINE(data_tty_sem, 0, TTY_MSG_QUEUE_SIZE);
+@@ -164,6 +183,7 @@ static void mcs_reset_work_handler(struct k_work *work)
+ }
+ #endif /* CONFIG_OPENAMP_RSC_TABLE_MCS_CTRL */
+ 
++#if !defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
+ static void platform_ipm_callback(const struct device *dev, void *context,
+ 				  uint32_t id, volatile void *data)
+ {
+@@ -191,6 +211,7 @@ static void platform_ipm_callback(const struct device *dev, void *context,
+ 	LOG_DBG("%s: msg received from mb %d", __func__, id);
+ 	k_sem_give(&data_sem);
+ }
++#endif /* !CONFIG_OPENAMP_RSC_TABLE_IVSHMEM */
+ 
+ static int rpmsg_recv_cs_callback(struct rpmsg_endpoint *ept, void *data,
+ 				  size_t len, uint32_t src, void *priv)
+@@ -235,11 +256,20 @@ static int rpmsg_recv_tty_callback(struct rpmsg_endpoint *ept, void *data,
+ 
+ static void receive_message(unsigned char **msg, unsigned int *len)
+ {
++#if defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++	int status = k_poll(&ivshmem_event, 1, K_FOREVER);
++
++	if (status == 0) {
++		k_poll_signal_reset(&ivshmem_signal);
++		rproc_virtio_notified(rvdev.vdev, VRING1_ID);
++	}
++#else
+ 	int status = k_sem_take(&data_sem, K_FOREVER);
+ 
+ 	if (status == 0) {
+ 		rproc_virtio_notified(rvdev.vdev, VRING1_ID);
+ 	}
++#endif
+ }
+ 
+ static void new_service_cb(struct rpmsg_device *rdev, const char *name,
+@@ -253,10 +283,17 @@ int mailbox_notify(void *priv, uint32_t id)
+ {
+ 	ARG_UNUSED(priv);
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++	/* Both sides run the same two-peer mapping: notify the other one. */
++	ARG_UNUSED(id);
++
++	return ivshmem_int_peer(ivshmem_dev, !ivshmem_get_id(ivshmem_dev), 0);
++#else
+ 	LOG_DBG("%s: msg received", __func__);
+ 	IPM_SEND(ipm_handle, 0, id, &id, 4);
+ 
+ 	return 0;
++#endif
+ }
+ 
+ int platform_init(void)
+@@ -271,6 +308,55 @@ int platform_init(void)
+ 		return -1;
+ 	}
+ 
++#if defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++	uintptr_t rw_base;
++	size_t rw_size;
++
++	if (!device_is_ready(ivshmem_dev)) {
++		LOG_ERR("ivshmem device is not ready");
++		return -1;
++	}
++
++	rw_size = ivshmem_get_rw_mem_section(ivshmem_dev, &rw_base);
++	if (rw_size <= CONFIG_MMU_PAGE_SIZE) {
++		LOG_ERR("ivshmem R/W section too small: 0x%zx", rw_size);
++		return -1;
++	}
++
++	/*
++	 * The master copies the firmware resource table into the first page
++	 * of the R/W section and patches the vring addresses there.
++	 */
++	rsc_table_get(&rsc_table, &rsc_size);
++	if (rsc_size > CONFIG_MMU_PAGE_SIZE) {
++		LOG_ERR("resource table does not fit one page: %d", rsc_size);
++		return -1;
++	}
++	rsc_table = (void *)rw_base;
++
++	/* declare resource table region */
++	rsc_tab_physmap = rw_base;
++	metal_io_init(rsc_io, rsc_table,
++		      &rsc_tab_physmap, rsc_size, -1, 0, NULL);
++
++	/* declare shared memory region, skipping the resource table page */
++	shm_physmap = rw_base + CONFIG_MMU_PAGE_SIZE;
++	metal_io_init(shm_io, (void *)shm_physmap, &shm_physmap,
++		      rw_size - CONFIG_MMU_PAGE_SIZE, -1, 0, NULL);
++
++	k_poll_signal_init(&ivshmem_signal);
++	status = ivshmem_register_handler(ivshmem_dev, &ivshmem_signal, 0);
++	if (status) {
++		LOG_ERR("failed to register ivshmem handler: %d", status);
++		return -1;
++	}
++
++	status = ivshmem_enable_interrupts(ivshmem_dev, true);
++	if (status) {
++		LOG_ERR("failed to enable ivshmem interrupts: %d", status);
++		return -1;
++	}
++#else
+ 	/* declare shared memory region */
+ 	metal_io_init(shm_io, (void *)SHM_START_ADDR, &shm_physmap,
+ 		      SHM_SIZE, -1, 0, addr_translation_get_ops(shm_physmap));
+@@ -300,13 +386,18 @@ int platform_init(void)
+ 		LOG_ERR("ipm_set_enabled failed");
+ 		return -1;
+ 	}
++#endif
+ 
+ 	return 0;
+ }
+ 
+ static void cleanup_system(void)
+ {
++#if defined(CONFIG_OPENAMP_RSC_TABLE_IVSHMEM)
++	ivshmem_enable_interrupts(ivshmem_dev, false);
++#else
+ 	ipm_set_enabled(ipm_handle, 0);
++#endif
+ 	rpmsg_deinit_vdev(&rvdev);
+ 	metal_finish();
+ }

@@ -1,0 +1,27 @@
+From 12bf6d84d31a4b30196c083928a957c0c5358ec0 Mon Sep 17 00:00:00 2001
+From: Wayne Ren <renwei@kylinos.cn>
+Date: Mon, 2 Nov 2026 00:47:32 +0800
+Subject: [PATCH 8/8] oee: silence shell logs on the xen rpmsg tty
+
+The rpmsg tty carries the interactive shell, so forwarded log messages
+would interleave with command output. Start the rpmsg shell backend at
+log level none; the shell still prints its own output.
+
+Co-Authored-By: DeepSeek-Flash
+Signed-off-by: Wayne Ren <renwei@kylinos.cn>
+---
+ .../subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf   | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/samples/subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf b/samples/subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf
+index af6136b53..3608b5be2 100644
+--- a/samples/subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf
++++ b/samples/subsys/ipc/openamp_rsc_table/boards/xenvm_xenvm_gicv3.conf
+@@ -10,6 +10,7 @@ CONFIG_OPENAMP_RSC_TABLE_XEN=y
+ # The RPMsg shell owns the rpmsg-tty endpoint, the echo endpoint would
+ # register the same service name.
+ CONFIG_OPENAMP_RSC_TABLE_TTY_ECHO=n
++CONFIG_SHELL_RPMSG_INIT_LOG_LEVEL_NONE=y
+ CONFIG_SHELL_BACKEND_RPMSG_FORCE_TX_BLOCKING_MODE=y
+ 
+ # 32 grant pages for the shared pool plus libmetal/open-amp allocations
