@@ -1,27 +1,33 @@
 TOOLCHAIN = "clang"
 
-FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files/:"
+
+# Both patches touch the compressed-image files created by the zImage
+# support patches (which pass LDFLAGS_vmlinux += -p to the linker and
+# use the large-immediate relocation add). They apply to the mainline
+# 5.10 tree (exact pre-image) and to the kernel6 trees.
 SRC_URI:append:aarch64 = " file://fix-link-error-unknown-argument.patch \
         file://fix-out-of-range-error.patch \
         "
 
-SRC_URI:append:toolchain-clang = " \
-    ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', ' file://fix-asm-ifc-string-compare.patch', \
-        ' file://fix-extra-warning-in-clang.patch', d)} \
+# The 5.10 RPi tree ships no zImage support patch at all - no
+# compressed/ directory is created, so neither patch can apply there.
+SRC_URI:remove:raspberrypi4-64 = " \
+    ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', '', \
+        'file://fix-link-error-unknown-argument.patch file://fix-out-of-range-error.patch', d)} \
     "
 
-DEPENDS:append = " clang-cross-${TARGET_ARCH}"
-do_kernel_configme[depends] += "clang-cross-${TARGET_ARCH}:do_populate_sysroot"
-DEPENDS:remove = "virtual/${TARGET_PREFIX}gcc"
-KERNEL_CC = "${CCACHE}${HOST_PREFIX}clang ${HOST_CC_KERNEL_ARCH} ${DEBUG_PREFIX_MAP} -fdebug-prefix-map=${STAGING_KERNEL_DIR}=${KERNEL_SRC_PATH}"
+# kernel6 trees (mainline and RPi 189.5.1): entry.S carries the .ifc
+# conversion upstream, but the tlbip code needs the clang-specific
+# preamble. Upstream now makes ARM64_TLBID depend on ACPI itself
+# (arm64: Kconfig commit in the 6.6.0-189 baseline), so the former
+# fix-tlbid-acpi-dependency.patch is obsolete and would only fail to
+# apply against the updated Kconfig.
+SRC_URI:append:aarch64 = " \
+    ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', ' file://fix-tlbip-tlb-rmi-extension.patch', '', d)} \
+    "
 
-# fix error:
-# kconfiglib.KconfigError: scripts/Kocnfig.include:47: Sorry, this assembler is not supported.
-# scripts/as-version.sh need check option `-fintegrated-as` when using clang.
-# Makefile can pass it through CLANG_FLAGS when enable `LLVM_IAS=1`, but CLANG_FLAGS cannot
-# be passed to do_kernel_configcheck stage. So I append it on KERNEL_CC.
-KERNEL_CC:append:toolchain-clang = " -fintegrated-as"
-KERNEL_LD:toolchain-clang = "${CCACHE}${HOST_PREFIX}ld.lld"
-KERNEL_AR:toolchain-clang = "${CCACHE}${HOST_PREFIX}llvm-ar"
-
-KERNEL_LD:append:toolchain-clang:x86-64 = "${@bb.utils.contains('DISTRO_FEATURES', 'ld-is-lld', ' --undefined-version', '', d)}"
+SRC_URI:append:toolchain-clang = " \
+    ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', '', \
+        ' file://fix-extra-warning-in-clang.patch', d)} \
+    "
