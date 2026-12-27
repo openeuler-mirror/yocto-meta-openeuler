@@ -40,7 +40,10 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
         ├── check_commits.sh        # commit_msg（gitlint）+ commit_scope
         ├── label_pr.sh             # 根据全部 job 结果打 ci_successful / ci_failed（PR 号来自 job outputs）
         ├── build_docs.sh           # 文档构建（切 jenkins 用户 + Sphinx）
-        ├── build_image.sh          # 镜像构建（oebuild 全流程 + 三重判据 + 可选 QEMU 冒烟）
+        ├── build_image.sh          # 镜像构建（oebuild 全流程 + 三重判据 + 可选 QEMU 冒烟/上传）
+        ├── upload_image.sh         # 日构建镜像打包/上传到 build-logs 服务器
+        ├── publish_daily_images.sh # 发布 job 从共享暂存目录上传日构建镜像
+        ├── build_logs_known_hosts  # build-logs 服务器固定 SSH 主机公钥
         ├── qemu_smoke.py           # QEMU 串口冒烟：启动到登录、基础检查、关机（pexpect）
         ├── daily_targets.py        # 目标选择（enabled + dispatch 子集）
         ├── daily_build.sh          # 单目标构建 + 状态文件
@@ -317,6 +320,19 @@ fi
 | `GATE_SMOKE_BOOT_TIMEOUT` | 可选 | `300` | 等待串口 `login:` 的秒数 |
 | `GATE_SMOKE_COMMAND_TIMEOUT` | 可选 | `180` | 登录交互与检查命令的秒数上限（关机等待另计 30~60s） |
 | `GATE_SMOKE_TOTAL_TIMEOUT` | 可选 | `600` | 单目标冒烟总超时（build_image.sh 外层兜底再加 60s） |
+| `GATE_IMAGE_UPLOAD` | workflow env | `stage`（日构建） | 日构建 build job 设为 `stage` 仅打包暂存；本地/兼容模式用 `1` 直接上传；空 = 关闭（PR 门禁） |
+| `GATE_IMAGE_UPLOAD_KEY` | publish step env（`secrets.OEE_UPLOAD_TOKEN`） | 空 | 上传用 SSH 私钥内容（PEM 或 base64）；仅 publish job 注入 |
+| `GATE_IMAGE_UPLOAD_KEY_FILE` | 可选 | 空 | 直接指定已有私钥文件路径（替代 `GATE_IMAGE_UPLOAD_KEY`） |
+| `GATE_IMAGE_UPLOAD_STAGE_ROOT` | daily_build.sh 导出 | `$GATE_SHARE_DIR/daily-upload/<run_id>` | build job 暂存打包归档的共享目录，供 publish job 消费 |
+| `GATE_IMAGE_UPLOAD_KNOWN_HOSTS` | 可选 | 空 | known_hosts 内容（固定服务器主机公钥），覆盖内置文件 |
+| `GATE_IMAGE_UPLOAD_KNOWN_HOSTS_FILE` | 可选 | `scripts/build_logs_known_hosts` | 已有 known_hosts 文件路径 |
+| `GATE_IMAGE_UPLOAD_HOST` | 可选 | `39.155.145.68` | build-logs 服务器地址 |
+| `GATE_IMAGE_UPLOAD_PORT` | 可选 | `22009` | SSH 端口 |
+| `GATE_IMAGE_UPLOAD_USER` | 可选 | `openeuler` | SSH 用户 |
+| `GATE_IMAGE_UPLOAD_BASE` | 可选 | `/data/logs/packages/master` | 远端镜像根目录（下接 `<arch>/<image>/<timestamp>.tar.gz`） |
+| `GATE_IMAGE_UPLOAD_TIMESTAMP` | 可选 | 目标构建开始时间 | 覆盖 14 位发布时标（Asia/Shanghai），一般无需设置 |
+| `GATE_IMAGE_UPLOAD_KEEP_COUNT` | 可选 | `10` | 每个镜像目录只保留时间戳最新的 N 份 `.tar.gz`（默认 10 份） |
+| `GATE_IMAGE_UPLOAD_TIMEOUT` | 可选 | `15` | SSH 连接超时秒数 |
 
 新增 workflow env 后**必须**把它加进两个构建脚本 runuser 的 `env` 透传列表，
 否则切换用户后值为空。
@@ -524,7 +540,8 @@ git push <remote> <branch>:master
 ## 13. 每日构建（daily build）
 
 每天 22:05（Asia/Shanghai）为固定板卡构建**基础镜像**（只 `openeuler-image`，
-生成器会去掉 `do_populate_sdk`），失败时提一个 issue；也可手动触发做单目标调试。
+生成器会去掉 `do_populate_sdk`），构建成功后把镜像包上传到 build-logs 服务器
+（见 §13.4；只上传镜像，不上传日志），失败时提一个 issue；也可手动触发做单目标调试。
 
 ### 13.1 触发
 
@@ -585,13 +602,69 @@ builds:
    以 0 退出（pod 仍会启动，这是平台没有 matrix 的代价）。
 3. 选中时 `daily_build.sh` → `build_image.sh`（host 模式、共享缓存 master
    分支、线程上限、pinned DATETIME、rm_work）。`GATE_BUILD_SOURCE=checkout`
-   让 `build_image.sh` 直接构建当前检出（日构建没有 PR worktree）。
-4. `report`：`needs` 全部 build job + `if: always()`。自行用
+   让 `build_image.sh` 直接构建当前检出（日构建没有 PR worktree）。构建三重
+   判据通过（以及可选 QEMU 冒烟）后，因 workflow 设置了
+   `GATE_IMAGE_UPLOAD=stage`，调用 `upload_image.sh` 把归档打包并暂存到
+   `$GATE_SHARE_DIR/daily-upload/<run_id>/<arch>/<image>/<timestamp>.tar.gz`；
+   build job 不持有上传 secret。
+4. `publish`：`needs` 全部 build job + `if: always()`，独立 pod 拥有
+   `OEE_UPLOAD_TOKEN`。它从 `origin/master` 拉取受信任的 `upload_image.sh`、
+   `publish_daily_images.sh` 和 `build_logs_known_hosts`（不执行触发 ref 的
+   脚本），逐个上传暂存归档并执行保留策略（见 §13.4）；上传失败会把对应
+   目标状态改为 `fail`。
+5. `report`：`needs` 全部 build job + `publish` + `if: always()`。自行用
    `daily_targets.py list` 算期望目标（不依赖 job outputs），读取
    `$GATE_SHARE_DIR/daily/<run_id>/<name>.json`；期望目标缺状态文件或写成
    `skip` 都按失败计（pod 超时/被杀不会从报告里消失）。
 
-### 13.4 报告（桩）
+### 13.4 镜像上传（build-logs）
+
+日构建只上传镜像（不上传 `Build-*.log`），目标目录与 Jenkins CI 一致：
+
+```text
+/data/logs/packages/master/<arch>/<image>/<timestamp>.tar.gz
+https://build-logs.openeuler.openatom.cn:38080/packages/master/<arch>/<image>/<timestamp>.tar.gz
+```
+
+- 连接：`openeuler@39.155.145.68:22009`（runner 源站已放行，`openeuler` 对
+  `/data/logs/` 可读写）。凭据为仓库 secret `OEE_UPLOAD_TOKEN`，内容是
+  `~/.ssh/id_rsa_oee_logs` 私钥（PEM 或 base64）；secret 只注入独立的
+  `publish` job，build job 拿不到。主机密钥固定在校验文件
+  `scripts/build_logs_known_hosts`（`GATE_IMAGE_UPLOAD_KNOWN_HOSTS[_FILE]`
+  可覆盖），SSH/SCP 使用 `StrictHostKeyChecking=yes`，不再关闭主机密钥校验。
+- 打包：`build_image.sh` 为复用 sstate 把 `DATETIME` 固定为 `20260101000000`，
+  因此 build job 调用的 `upload_image.sh` 在临时目录下用本次发布时标（目标
+  构建开始的 Asia/Shanghai 时间 `YYYYMMDDHHMMSS`）作为顶层目录，把输出文件名
+  里的 `20260101000000` 替换成该时标后 `tar zcf`，再把归档移入共享缓存
+  `daily-upload/<run_id>/<arch>/<image>/`；原始输出目录不改动。
+- 传输：`publish` job 从 master 取受信脚本后执行 `upload_image.sh --publish`：
+  `ssh mkdir -p <remote>/<arch>/<image>`，`scp` 到 `<timestamp>.tar.gz.tmp`
+  后远端 `mv` 成最终文件名，并比较本地与远端字节数。上传成功后删除暂存归档。
+  build job 与 publish job 通过 runner 的 `$GATE_SHARE_DIR` 共享暂存目录
+  （与现有日构建状态文件相同的单节点共享前提）。
+- 上传在 `build_image.sh` 末尾、删除临时工作区之前执行；`GATE_IMAGE_UPLOAD`
+  未设置（PR 门禁）时完全跳过，PR 门禁拿不到该 secret。
+- 保留策略：每次上传成功后，`upload_image.sh` 在该镜像目录按 14 位时间戳
+  倒序排序，只保留最新的 `GATE_IMAGE_UPLOAD_KEEP_COUNT`（默认 10）份
+  `<timestamp>.tar.gz`；同一 `<arch>/<image>` 上传第 11 份时删除最旧的第 1 份。
+  仅匹配 14 位时间戳的 `.tar.gz`，不影响 `.tmp` 或其他文件；裁剪失败会使上传
+  步骤失败。
+- 分支范围：GitCode 工作流只允许 master 分支上传镜像——`validate` 步骤、
+  `daily_build.sh`/`report_daily.sh`、`publish` job 以及
+  `build_image.sh`/`publish_daily_images.sh` 均校验 `ATOMGIT_REF` 必须为
+  `""` 或 `refs/heads/master`，`build_image.sh` 还要求
+  `GATE_TARGET_BRANCH=master`；publish job 只运行从 `origin/master` 拉取的
+  受信脚本。目标路径默认固定为 `/data/logs/packages/master`，不触碰其他
+  分支目录（`packages/openEuler-*`）。PR 门禁始终关闭上传。
+- `GATE_IMAGE_UPLOAD_BASE` 可在测试仓覆盖为测试前缀（例如
+  `/data/logs/packages/_upload_test`），避免污染生产 `master` 目录及被
+  `jenkinsfile_sync_image` 同步。
+- 已在测试仓验证：`hipico` 端到端通过 build job 暂存、publish job 从 master
+  拉取脚本上传/下载，tar 内容与主机密钥校验正确；计数裁剪探针上传第 11 份
+  时删除最旧的一份并保留其他文件；非 master ref 会被 `validate`/`report`
+  直接拒绝且不触发构建。
+
+### 13.5 报告（桩）
 
 - 全绿：只打印摘要，不提 issue。
 - 有失败（含状态缺失）：`create_issue` 未关闭（默认 `true`；`false` 时跳过；
@@ -605,11 +678,13 @@ builds:
 - 目标仓库默认是运行所在仓，`GATE_DAILY_ISSUE_REPO` 可覆盖。
 - TODO：同日重跑去重（已有同名 open issue 则评论）、全绿自动关闭、通知渠道。
 
-### 13.5 新增/暂停目标
+### 13.6 新增/暂停目标
 
 1. 在 `daily_targets.yaml` 增删条目（暂停用 `enabled: false`）。
 2. 在 `daily_build.yml` 复制一个 `build_*` job，改 3 个
-   参数，并把它加进 `report.needs`。
+   参数，并把它加进 `publish.needs` 和 `report.needs`；build step 只需
+   `GATE_DAILY_TARGETS`，无需单独配置上传 env 或 secret（由 workflow 级
+   `GATE_IMAGE_UPLOAD=stage` 与通用 `publish` job 自动处理）。
 3. 确认 `.oebuild/samples/<arch>/<sample>.yaml` 存在。
 4. 用 `workflow_dispatch` 传入该目标单独跑一次（`targets=<name>`、
    `create_issue=false`），通过后再放开 `enabled`。

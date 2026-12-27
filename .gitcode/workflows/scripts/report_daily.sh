@@ -41,6 +41,14 @@ elif [ "${guard_rc}" -ne 0 ]; then
     exit "${guard_rc}"
 fi
 
+case "${ATOMGIT_REF:-}" in
+    ""|refs/heads/master) ;;
+    *)
+        echo "::error::daily report runs from refs/heads/master only (got ${ATOMGIT_REF})"
+        exit 1
+        ;;
+esac
+
 RUN_REPO="${ATOMGIT_REPOSITORY:-}"
 REPO="${GATE_DAILY_ISSUE_REPO:-${RUN_REPO}}"
 # the runner exports ATOMGIT_RUN_ID; the workflow env mapping of

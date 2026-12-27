@@ -10,10 +10,11 @@
 # target is disabled or filtered out by inputs.targets.
 #
 # build_image.sh does the actual build (host mode, shared cache, thread
-# cap, pinned DATETIME, rm_work, no SDK). This wrapper only times it
-# and drops a status file into the shared cache, which every runner
-# node mounts, so the report job can summarize the run without
-# artifacts or job outputs.
+# cap, pinned DATETIME, rm_work, no SDK) and uploads the resulting
+# image when GATE_IMAGE_UPLOAD is set. This wrapper only times it and
+# drops a status file into the shared cache, which every runner node
+# mounts, so the report job can summarize the run without artifacts or
+# job outputs.
 
 set -u
 
@@ -32,6 +33,15 @@ elif [ "${guard_rc}" -ne 0 ]; then
     exit "${guard_rc}"
 fi
 
+# image publishing and the shared master cache are tied to master
+case "${ATOMGIT_REF:-}" in
+    ""|refs/heads/master) ;;
+    *)
+        echo "::error::daily build runs from refs/heads/master only (got ${ATOMGIT_REF})"
+        exit 1
+        ;;
+esac
+
 # the runner exports ATOMGIT_RUN_ID; GATE_RUN_ID from the workflow env
 # does not resolve atomgit.run_id on this platform
 RUN_ID="${ATOMGIT_RUN_ID:-${GATE_RUN_ID:-unknown}}"
@@ -39,6 +49,9 @@ STATUS_DIR="${GATE_SHARE_DIR:-}/daily/${RUN_ID}"
 if [ -n "${GATE_SHARE_DIR:-}" ]; then
     mkdir -p "${STATUS_DIR}" 2>/dev/null || true
 fi
+# build jobs only stage the packaged archive in the shared cache; a
+# separate publish job uploads it with the trusted master scripts
+export GATE_IMAGE_UPLOAD_STAGE_ROOT="${GATE_SHARE_DIR:-/tmp}/daily-upload/${RUN_ID}"
 
 write_status() {
     if [ -n "${GATE_SHARE_DIR:-}" ] && [ -d "${STATUS_DIR}" ]; then

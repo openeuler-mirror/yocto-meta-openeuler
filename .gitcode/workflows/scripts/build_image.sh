@@ -25,6 +25,41 @@ echo "image gate started as $(id -un)"
 # PATH for non-login shells
 export PATH="/home/jenkins/.local/bin:$PATH"
 
+# stage the upload secret in a jenkins-readable file before dropping
+# privileges so it never appears in runuser argv or the long-lived
+# bitbake environment
+GATE_IMAGE_UPLOAD_KEY_STAGED=0
+if [ "$(id -un)" != "jenkins" ]; then
+    old_umask="$(umask)"
+    umask 077
+    if [ -n "${GATE_IMAGE_UPLOAD_KEY:-}" ] \
+            && [ -z "${GATE_IMAGE_UPLOAD_KEY_FILE:-}" ]; then
+        staged_key="$(mktemp /tmp/oee-upload-key.XXXXXX)"
+        if printf '%s' "$GATE_IMAGE_UPLOAD_KEY" | grep -q 'BEGIN'; then
+            printf '%s\n' "$GATE_IMAGE_UPLOAD_KEY" >"$staged_key"
+        else
+            printf '%s' "$GATE_IMAGE_UPLOAD_KEY" | tr -d '\r\n ' \
+                | base64 -d >"$staged_key"
+        fi
+        chmod 600 "$staged_key"
+        chown jenkins:jenkins "$staged_key" 2>/dev/null || true
+        GATE_IMAGE_UPLOAD_KEY_FILE="$staged_key"
+        unset GATE_IMAGE_UPLOAD_KEY
+        GATE_IMAGE_UPLOAD_KEY_STAGED=1
+    elif [ -n "${GATE_IMAGE_UPLOAD_KEY_FILE:-}" ]; then
+        staged_key="$(mktemp /tmp/oee-upload-key.XXXXXX)"
+        if cp -- "${GATE_IMAGE_UPLOAD_KEY_FILE}" "$staged_key" 2>/dev/null; then
+            chmod 600 "$staged_key"
+            chown jenkins:jenkins "$staged_key" 2>/dev/null || true
+            GATE_IMAGE_UPLOAD_KEY_FILE="$staged_key"
+            GATE_IMAGE_UPLOAD_KEY_STAGED=1
+        else
+            rm -f -- "$staged_key"
+        fi
+    fi
+    umask "$old_umask"
+fi
+
 # switch to the jenkins user the CI image is built for, whatever user
 # the step was launched with; root needs no sudo to switch users
 if [ "$(id -un)" != "jenkins" ]; then
@@ -42,10 +77,32 @@ if [ "$(id -un)" != "jenkins" ]; then
             GATE_SMOKE_BOOT_TIMEOUT="${GATE_SMOKE_BOOT_TIMEOUT:-}" \
             GATE_SMOKE_COMMAND_TIMEOUT="${GATE_SMOKE_COMMAND_TIMEOUT:-}" \
             GATE_SMOKE_TOTAL_TIMEOUT="${GATE_SMOKE_TOTAL_TIMEOUT:-}" \
+            GATE_IMAGE_UPLOAD="${GATE_IMAGE_UPLOAD:-}" \
+            GATE_IMAGE_UPLOAD_KEY_FILE="${GATE_IMAGE_UPLOAD_KEY_FILE:-}" \
+            GATE_IMAGE_UPLOAD_KEY_STAGED="${GATE_IMAGE_UPLOAD_KEY_STAGED:-}" \
+            GATE_IMAGE_UPLOAD_HOST="${GATE_IMAGE_UPLOAD_HOST:-}" \
+            GATE_IMAGE_UPLOAD_PORT="${GATE_IMAGE_UPLOAD_PORT:-}" \
+            GATE_IMAGE_UPLOAD_USER="${GATE_IMAGE_UPLOAD_USER:-}" \
+            GATE_IMAGE_UPLOAD_BASE="${GATE_IMAGE_UPLOAD_BASE:-}" \
+            GATE_IMAGE_UPLOAD_TIMESTAMP="${GATE_IMAGE_UPLOAD_TIMESTAMP:-}" \
+            GATE_IMAGE_UPLOAD_KEEP_COUNT="${GATE_IMAGE_UPLOAD_KEEP_COUNT:-}" \
+            GATE_IMAGE_UPLOAD_TIMEOUT="${GATE_IMAGE_UPLOAD_TIMEOUT:-}" \
+            GATE_IMAGE_UPLOAD_STAGE_ROOT="${GATE_IMAGE_UPLOAD_STAGE_ROOT:-}" \
+            GATE_IMAGE_UPLOAD_KNOWN_HOSTS="${GATE_IMAGE_UPLOAD_KNOWN_HOSTS:-}" \
+            GATE_IMAGE_UPLOAD_KNOWN_HOSTS_FILE="${GATE_IMAGE_UPLOAD_KNOWN_HOSTS_FILE:-}" \
             ATOMGIT_BASE_REF="${ATOMGIT_BASE_REF:-}" \
+            ATOMGIT_REF="${ATOMGIT_REF:-}" \
             ATOMGIT_HEAD_REF="${ATOMGIT_HEAD_REF:-}" \
             "PATH=${PATH}" \
         bash "$0" "$@"
+fi
+
+if [ "${GATE_IMAGE_UPLOAD_KEY_STAGED:-0}" = "1" ] \
+        && [ -n "${GATE_IMAGE_UPLOAD_KEY_FILE:-}" ]; then
+    cleanup_staged_upload_key() {
+        rm -f -- "${GATE_IMAGE_UPLOAD_KEY_FILE}"
+    }
+    trap cleanup_staged_upload_key EXIT
 fi
 
 if [ "$#" -lt 2 ]; then
@@ -67,6 +124,53 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+GATE_IMAGE_UPLOAD_MODE=""
+case "${GATE_IMAGE_UPLOAD:-0}" in
+    1|true|yes) GATE_IMAGE_UPLOAD_MODE=publish ;;
+    stage) GATE_IMAGE_UPLOAD_MODE=stage ;;
+esac
+if [ -n "${GATE_IMAGE_UPLOAD_MODE}" ]; then
+    case "${ATOMGIT_REF:-}" in
+        ""|refs/heads/master) ;;
+        *)
+            echo "::error::image publish is only allowed on refs/heads/master (got ${ATOMGIT_REF})"
+            exit 1
+            ;;
+    esac
+    if [ "${GATE_TARGET_BRANCH:-master}" != "master" ]; then
+        echo "::error::image publish requires GATE_TARGET_BRANCH=master (got ${GATE_TARGET_BRANCH})"
+        exit 1
+    fi
+    if [ "${GATE_IMAGE_UPLOAD_MODE}" = "stage" ]; then
+        if [ -z "${GATE_IMAGE_UPLOAD_STAGE_ROOT:-}" ]; then
+            echo "::error::GATE_IMAGE_UPLOAD=stage requires GATE_IMAGE_UPLOAD_STAGE_ROOT"
+            exit 1
+        fi
+    else
+        if [ -z "${GATE_IMAGE_UPLOAD_KEY:-}" ] \
+                && [ -z "${GATE_IMAGE_UPLOAD_KEY_FILE:-}" ]; then
+            echo "::error::GATE_IMAGE_UPLOAD is enabled but no SSH key was provided (secrets.OEE_UPLOAD_TOKEN missing?)"
+            exit 1
+        fi
+        if [ -n "${GATE_IMAGE_UPLOAD_KEY_FILE:-}" ] \
+                && [ ! -r "${GATE_IMAGE_UPLOAD_KEY_FILE}" ]; then
+            echo "::error::upload key file is not readable: ${GATE_IMAGE_UPLOAD_KEY_FILE}"
+            exit 1
+        fi
+        if [ -r "${GATE_IMAGE_UPLOAD_KEY_FILE:-/nonexistent}" ] \
+                && ! ssh-keygen -y -f "${GATE_IMAGE_UPLOAD_KEY_FILE}" \
+                    >/dev/null 2>&1; then
+            echo "::error::upload key file is not a valid SSH private key"
+            exit 1
+        fi
+    fi
+    if [ -z "${GATE_IMAGE_UPLOAD_TIMESTAMP:-}" ]; then
+        # Jenkins uses one IMAGE_DATE per pipeline run; each daily job
+        # is its own pod, so use the target's start time in Asia/Shanghai.
+        GATE_IMAGE_UPLOAD_TIMESTAMP="$(TZ=Asia/Shanghai date +%Y%m%d%H%M%S)"
+    fi
+fi
 
 # Cap parallelism: the CPU count visible inside the build container can
 # be larger than the runner's actual CPU quota, which makes bitbake
@@ -401,6 +505,30 @@ if [ "${SMOKE}" -eq 1 ]; then
         exit 1
     fi
     echo "${IMAGE_NAME} smoke PASSED"
+fi
+
+if [ -n "${GATE_IMAGE_UPLOAD_MODE}" ]; then
+    OUTPUT_DIR="$(find "${WORK_DIR}/build" -mindepth 3 -maxdepth 3 \
+        -type d -path '*/output/*' -print -quit 2>/dev/null || true)"
+    if [ -z "${OUTPUT_DIR}" ]; then
+        echo "::error::${IMAGE_NAME} ${GATE_IMAGE_UPLOAD_MODE} requested but no output directory under ${WORK_DIR}/build"
+        rm -rf "${WORK_DIR}" "${BUILD_YAML}" "${BUILD_LOG}" "${SMOKE_LOG}"
+        exit 1
+    fi
+    echo "Preparing ${IMAGE_NAME} from ${OUTPUT_DIR} (mode=${GATE_IMAGE_UPLOAD_MODE})"
+    publish_env=(GATE_IMAGE_UPLOAD_TIMESTAMP="${GATE_IMAGE_UPLOAD_TIMESTAMP}")
+    if [ "${GATE_IMAGE_UPLOAD_MODE}" = "stage" ]; then
+        publish_env+=(
+            GATE_IMAGE_UPLOAD_STAGE_ROOT="${GATE_IMAGE_UPLOAD_STAGE_ROOT}"
+        )
+    fi
+    if ! env "${publish_env[@]}" bash "${SCRIPT_DIR}/upload_image.sh" \
+            "${ARCH}" "${IMAGE_NAME}" "${OUTPUT_DIR}"; then
+        echo "::error::${IMAGE_NAME} image ${GATE_IMAGE_UPLOAD_MODE} FAILED"
+        rm -rf "${WORK_DIR}" "${BUILD_YAML}" "${BUILD_LOG}" "${SMOKE_LOG}"
+        exit 1
+    fi
+    echo "${IMAGE_NAME} ${GATE_IMAGE_UPLOAD_MODE} PASSED"
 fi
 
 # cleanup: drop the ephemeral workspace; the shared cache is untouched

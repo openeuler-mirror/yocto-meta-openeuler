@@ -20,6 +20,11 @@
 # here; a missing sample fails the target instead of skipping it.
 #
 # Only openeuler-image is built (build_image.sh drops the SDK task).
+# Build jobs stage the packaged archive in the shared cache without
+# seeing the upload secret; a separate publish job fetches the upload
+# scripts from master and uploads to the build-logs server with the
+# OEE_UPLOAD_TOKEN secret (see README section 13.4; images only, no
+# build logs).
 # Results: build jobs record a status file in the shared cache; the
 # report job compares them with the expected list and opens one issue
 # per day when anything failed (all-green runs post nothing).
@@ -70,6 +75,8 @@ env:
   # database next to the shared sstate-cache; the PR gate keeps its
   # per-build private database so untrusted code cannot write it
   GATE_HASHSERV_DIRECT: '1'
+  # build jobs only stage the archive; the publish job uploads it
+  GATE_IMAGE_UPLOAD: stage
 
 jobs:
   validate:
@@ -84,6 +91,13 @@ jobs:
       - name: Check the config against the build jobs
         run: |
           set +e
+          case "${ATOMGIT_REF:-}" in
+            ""|refs/heads/master) ;;
+            *)
+              echo "::error::daily build runs from refs/heads/master only (got ${ATOMGIT_REF})"
+              exit 1
+              ;;
+          esac
           bash .gitcode/workflows/scripts/repo_guard.sh
           guard_rc=$?
           set -e
@@ -304,9 +318,44 @@ jobs:
           set -e
           bash .gitcode/workflows/scripts/daily_build.sh roc-rk3588s-pc aarch64 roc-rk3588s-pc
 
+  publish:
+    name: Publish daily images
+    needs: [build_kp920, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc, build_hipico, build_ok3399, build_orangepi4_lts, build_orangepi5, build_roc_rk3588s_pc]
+    if: always()
+    runs-on: [self-hosted, embedded_master, x86, cpu=4]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Publish staged images
+        env:
+          GATE_IMAGE_UPLOAD_KEY: ${{ secrets.OEE_UPLOAD_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "${ATOMGIT_REF:-}" in
+            ""|refs/heads/master) ;;
+            *)
+              echo "::error::image publish runs from refs/heads/master only (got ${ATOMGIT_REF})"
+              exit 1
+              ;;
+          esac
+          # Run only scripts fetched from master, never the trigger ref's.
+          TRUSTED_DIR="$(mktemp -d /tmp/oee-publish.XXXXXX)"
+          trap 'rm -rf "$TRUSTED_DIR"' EXIT
+          git fetch --depth=1 origin refs/heads/master
+          for script in upload_image.sh publish_daily_images.sh build_logs_known_hosts; do
+            git show "FETCH_HEAD:.gitcode/workflows/scripts/${script}" \
+              > "${TRUSTED_DIR}/${script}"
+          done
+          chmod +x "${TRUSTED_DIR}/upload_image.sh" \
+            "${TRUSTED_DIR}/publish_daily_images.sh"
+          bash "${TRUSTED_DIR}/publish_daily_images.sh"
+
   report:
     name: Report daily build
-    needs: [build_kp920, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc, build_hipico, build_ok3399, build_orangepi4_lts, build_orangepi5, build_roc_rk3588s_pc]
+    needs: [build_kp920, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc, build_hipico, build_ok3399, build_orangepi4_lts, build_orangepi5, build_roc_rk3588s_pc, publish]
     if: always()
     runs-on: [self-hosted, embedded_master, x86, cpu=4]
     container:
