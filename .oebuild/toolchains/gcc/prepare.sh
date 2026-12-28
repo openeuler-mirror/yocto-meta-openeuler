@@ -5,7 +5,10 @@
 # 流程：
 #   1) 读取 configs/config.xml 获取各组件名/目录名/MANIFEST 指针；
 #   2) 读取 .oebuild/manifest.yaml 获取每个组件的 remote_url + version(commit)；
-#   3) 在 ${WORK_DIR}/open_source/ 下逐个 git clone 对应仓库并 checkout；
+#   3) 在 ${WORK_DIR}/open_source/ 下准备各组件源码：优先复用
+#      yocto-meta-openeuler 的源码下载仓（默认与仓库同级的 src/openeuler，
+#      也可通过 OPENEULER_SRC_CACHE 或 OPENEULER_SP_DIR 指定），
+#      本地缺失或 commit 与 manifest 不一致时再按 manifest git 拉取；
 #   4) 对每个组件解包 *.tar.*，先按 *.spec 中声明的 Patch* 顺序应用补丁，
 #      再应用 patches/ 目录下匹配 <pkg>- 前缀的 OE 专有补丁；
 #   5) kernel 不做 patch；libiconv/gettext 仅创建空目录占位（crosstool-NG
@@ -197,11 +200,70 @@ do_patch() {
 	echo "------------do_patch for ${pkg} done!"
 }
 
-# 逐个 git clone + checkout + （非 kernel 时）do_patch
+# 将工具链组件名映射为源码下载仓中的目录名
+local_repo_name() {
+	local repo="$1"
+	if [ "${repo}" = "${KERNEL}" ]; then
+		echo "kernel-5.10"
+	else
+		echo "${repo}"
+	fi
+}
+
+# 解析本地源码下载仓根目录（其下直接是各组件目录）
+resolve_local_src_cache() {
+	local base candidate repo_root
+	base="${OPENEULER_SRC_CACHE:-}"
+	if [ -n "${base}" ]; then
+		# 允许传 src/ 或 src/openeuler/
+		if [ -d "${base}/openeuler" ]; then
+			echo "${base}/openeuler"
+			return 0
+		fi
+		[ -d "${base}" ] && { echo "${base}"; return 0; }
+	fi
+	if [ -n "${OPENEULER_SP_DIR:-}" ] && [ -d "${OPENEULER_SP_DIR}/openeuler" ]; then
+		echo "${OPENEULER_SP_DIR}/openeuler"
+		return 0
+	fi
+	# 默认：<workspace>/src/openeuler，与 manifest 所在仓库同级
+	repo_root="$(cd "$(dirname "${MANIFEST_PATH}")/.." && pwd)" || return 0
+	candidate="$(dirname "${repo_root}")/openeuler"
+	[ -d "${candidate}" ] && echo "${candidate}"
+	return 0
+}
+
+# 本地源码仓是否可用：独立 git 仓库且 HEAD 与 manifest pin 一致
+local_source_usable() {
+	local local_dir="$1" expected="$2" head top
+	[ -d "${local_dir}" ] || return 1
+	[ -n "$(ls -A "${local_dir}" 2>/dev/null)" ] || return 1
+	if ! head="$(git -C "${local_dir}" rev-parse --verify HEAD 2>/dev/null)"; then
+		echo "warn: local source '${local_dir}' is not a git repository; falling back to download" >&2
+		return 1
+	fi
+	top="$(git -C "${local_dir}" rev-parse --show-toplevel 2>/dev/null || true)"
+	if [ -z "${top}" ] || [ "$(cd "${top}" && pwd -P)" != "$(cd "${local_dir}" && pwd -P)" ]; then
+		echo "warn: local source '${local_dir}' is not a standalone git repository; falling back to download" >&2
+		return 1
+	fi
+	if [ "${head}" != "${expected}" ]; then
+		echo "warn: local source '${local_dir}' HEAD ${head} != manifest ${expected}; falling back to download" >&2
+		return 1
+	fi
+	return 0
+}
+
+# 按 manifest commit 导出本地源码仓的干净源码树（不含未提交/未跟踪文件）
+copy_local_source() {
+	local src="$1"
+	git -C "${src}" archive --format=tar HEAD | tar -C . -xf -
+}
+
+# 优先复制本地源码下载仓，缺失时再按 manifest 拉取并（非 kernel 时）do_patch
 download_and_patch() {
-	local repo remote version
+	local repo remote version local_path
 	for repo in "$@"; do
-		echo "download ${repo} ..."
 		if [ "${repo}" = "${KERNEL}" ]; then
 			remote=$(get_remote_from_manifest "kernel-5.10" "${MANIFEST_PATH}")
 			version=$(get_version_from_manifest "kernel-5.10" "${MANIFEST_PATH}")
@@ -212,6 +274,21 @@ download_and_patch() {
 		[ -n "${remote}" ]  || die "no remote_url for '${repo}' in manifest"
 		[ -n "${version}" ] || die "no version for '${repo}' in manifest"
 
+		local_path=""
+		if [ -n "${LOCAL_SRC_CACHE}" ]; then
+			local_path="${LOCAL_SRC_CACHE}/$(local_repo_name "${repo}")"
+		fi
+		if [ -n "${local_path}" ] && local_source_usable "${local_path}" "${version}"; then
+			echo "use local source ${local_path} for ${repo}"
+			mkdir -p "${repo}"
+			pushd "${repo}" >/dev/null
+			copy_local_source "${local_path}"
+			[ "${repo}" = "${KERNEL}" ] || do_patch "${repo}"
+			popd >/dev/null
+			continue
+		fi
+
+		echo "download ${repo} ..."
 		mkdir -p "${repo}"
 		pushd "${repo}" >/dev/null
 		git init
@@ -268,6 +345,12 @@ main() {
 
 	readonly OE_PATCH_DIR="${SRC_DIR}/patches"
 	readonly LIB_PATH="${work_dir}/open_source"
+	LOCAL_SRC_CACHE="$(resolve_local_src_cache)"
+	if [ -n "${LOCAL_SRC_CACHE}" ]; then
+		echo "local source cache: ${LOCAL_SRC_CACHE}"
+	else
+		echo "local source cache: not found, components will be downloaded from manifest"
+	fi
 
 	do_prepare
 
