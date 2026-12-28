@@ -47,7 +47,7 @@ toolchains/
 | --- | --- | --- | --- | --- | --- |
 | gcc-aarch64 | gcc/ | arm64 | glibc 2.38 | gcc 12.3.0 | aarch64-openeuler-linux-gnu |
 | gcc-aarch64-musl | gcc/ | arm64 | musl 1.2.3 | gcc 10.3.0 | aarch64-openeuler-linux-musl |
-| gcc-arm32 | gcc/ | arm32 | glibc 2.38 | gcc 12.3.0 | arm-openeuler-linux-gnueabi |
+| gcc-arm32 | gcc/ | arm32 | glibc 2.38 | gcc 12.3.0 | arm-openeuler-linux-gnueabihf |
 | gcc-arm32-musl | gcc/ | arm32 | musl 1.2.4 | gcc 12.3.0 | arm-openeuler-linux-musleabi |
 | gcc-x86_64 | gcc/ | x86_64 | glibc 2.38 | gcc 12.3.0 | x86_64-openeuler-linux-gnu |
 | gcc-riscv64 | gcc/ | riscv64 | glibc 2.38 | gcc 12.3.0 | riscv64-openeuler-linux-gnu |
@@ -181,18 +181,17 @@ UID 匹配、目录挂载等操作，用户无需手动管理容器。
 5. GCC 系列通过 `CT_PREFIX` 直接安装到 `OUTPUT_DIR/<target-triple>/`，
    LLVM / Clang+musl 构建后将产物复制到 `OUTPUT_DIR/` 对应子目录。
 
-容器内环境：
+容器内环境（基于 openEuler 24.03 LTS SP4 的 `openeuler-sdk` 专用工具链构建镜像）：
 
 | 组件 | 版本 | 用途 |
 | --- | --- | --- |
-| gcc (默认) | 7.3.0 | GCC 交叉链（ct-ng） |
-| gcc-12 | 12.4.0 | LLVM / Clang 构建 |
-| ct-ng | 1.26.0 | GCC 交叉链构建引擎 |
-| cmake | 3.27.9 | LLVM / Clang 构建 |
-| ninja | 1.11.1 | LLVM / Clang 构建 |
+| gcc / gcc-12 | 12.3.1（系统 GCC，`gcc-12`/`g++-12` 为软链） | GCC 交叉链（ct-ng）与 LLVM / Clang 构建 |
+| ct-ng | 1.29.0 | GCC 交叉链构建引擎 |
+| cmake | 3.31.12 | LLVM / Clang 构建 |
+| ninja | 1.13.2 | LLVM / Clang 构建 |
 
-> 构建脚本自动检测 `gcc-12` 是否可用：LLVM/Clang 构建优先使用 gcc-12，
-> GCC 交叉链使用默认 gcc 7.3.0。
+> 构建脚本自动检测 `gcc-12` 是否可用：LLVM/Clang 构建优先使用 `gcc-12`
+> （指向系统 GCC 12.3.1），GCC 交叉链使用默认 `gcc`（同为 12.3.1）。
 
 Dockerfile 位于 `.oebuild/dockerfile/openeuler-sdk/Dockerfile`，可手动构建：
 
