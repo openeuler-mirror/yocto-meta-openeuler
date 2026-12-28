@@ -95,7 +95,7 @@ openEuler Embedded 编译链统一构建入口
 可选 choice:
   gcc-aarch64         arm64 + glibc 2.38 + gcc 12.3.0
   gcc-aarch64-musl    arm64 + musl 1.2.3 + gcc 10.3.0  (LEGACY)
-  gcc-arm32           arm32 + glibc 2.38 + gcc 12.3.0
+  gcc-arm32           arm32 (hard-float) + glibc 2.38 + gcc 12.3.0
   gcc-arm32-musl      arm32 + musl 1.2.4 + gcc 12.3.0
   gcc-x86_64          x86_64 + glibc 2.38 + gcc 12.3.0
   gcc-riscv64         riscv64 + glibc 2.38 + gcc 12.3.0
@@ -227,7 +227,7 @@ print_raw_docker_cmd() {
 REGISTRY=(
 	"gcc-aarch64|aarch64 + glibc 2.38 + gcc 12.3.0|gcc|gcc|"
 	"gcc-aarch64-musl|aarch64 + musl 1.2.3 + gcc 10.3.0 (LEGACY)|gcc|gcc|LEGACY"
-	"gcc-arm32|arm32 + glibc 2.38 + gcc 12.3.0|gcc|gcc|"
+	"gcc-arm32|arm32 (hard-float) + glibc 2.38 + gcc 12.3.0|gcc|gcc|"
 	"gcc-arm32-musl|arm32 + musl 1.2.4 + gcc 12.3.0|gcc|gcc|"
 	"gcc-x86_64|x86_64 + glibc 2.38 + gcc 12.3.0|gcc|gcc|"
 	"gcc-riscv64|riscv64 + glibc 2.38 + gcc 12.3.0|gcc|gcc|"

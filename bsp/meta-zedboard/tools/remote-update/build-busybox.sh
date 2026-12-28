@@ -3,7 +3,7 @@
 #
 #   build-busybox.sh --tarball busybox-1.36.1.tar.bz2 \
 #       --config busybox-static.config \
-#       --cross arm-openeuler-linux-gnueabi- \
+#       --cross arm-openeuler-linux-gnueabihf- \
 #       --out busybox-arm-static
 #
 # Both inputs come from the src-openeuler busybox tree; the static config
@@ -35,7 +35,7 @@ done
 
 [ -f "$tarball" ] || { echo "--tarball required" >&2; exit 1; }
 [ -f "$config" ] || { echo "--config required" >&2; exit 1; }
-[ -n "$cross" ] || { echo "--cross required (e.g. arm-openeuler-linux-gnueabi-)" >&2; exit 1; }
+[ -n "$cross" ] || { echo "--cross required (e.g. arm-openeuler-linux-gnueabihf-)" >&2; exit 1; }
 command -v "${cross}gcc" >/dev/null || { echo "${cross}gcc not in PATH" >&2; exit 1; }
 
 tmp=$(mktemp -d)
