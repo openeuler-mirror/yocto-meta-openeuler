@@ -57,11 +57,11 @@ kexec 内核与最小 initramfs，切换到更新器后由主机把新镜像推�
 .. code:: bash
 
    # 静态 busybox：在 oebuild 构建容器内执行
-   # 工具链前缀：/usr1/openeuler/gcc/openeuler_gcc_arm32le/bin/arm-openeuler-linux-gnueabi-
+   # 工具链前缀：/usr1/openeuler/gcc/openeuler_gcc_arm32le/bin/arm-openeuler-linux-gnueabihf-
    bsp/meta-zedboard/tools/remote-update/build-busybox.sh \
        --tarball /usr1/openeuler/src/openeuler/busybox/busybox-1.36.1.tar.bz2 \
        --config /usr1/openeuler/src/openeuler/busybox/busybox-static.config \
-       --cross /usr1/openeuler/gcc/openeuler_gcc_arm32le/bin/arm-openeuler-linux-gnueabi- \
+       --cross /usr1/openeuler/gcc/openeuler_gcc_arm32le/bin/arm-openeuler-linux-gnueabihf- \
        --out /home/openeuler/build/zedboard/busybox-arm-static
 
    # 更新器 initramfs

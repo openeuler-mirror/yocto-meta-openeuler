@@ -27,8 +27,8 @@
 
 构建配置要点见 ``bsp/meta-zedboard/conf/machine/zedboard.conf``：
 
-- 外部工具链 ``arm-openeuler-linux-gnueabi``，``DEFAULTTUNE = "armv7a"``
-  并追加 ``cortexa9``、去掉 ``vfp``，关闭非对齐访问
+- 外部工具链 ``arm-openeuler-linux-gnueabihf``，``DEFAULTTUNE = "armv7ahf-vfpv3d16"``
+  并追加 ``cortexa9``，关闭非对齐访问
 - 内核镜像 ``zImage``，设备树 ``zynq-zed.dtb``
 - U-Boot 使用 ``xilinx_zynq_virt_defconfig``，``DEVICE_TREE=zynq-zed``
 - 镜像格式 ``wic.bz2``，分区表 ``sdimage-zedboard.wks``
