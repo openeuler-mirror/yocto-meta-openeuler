@@ -1,10 +1,8 @@
 SUMMARY = "The Zephyr OS image"
 DESCRIPTION = "This recipe is a bridge to build zephyr image in openEuler Embedded"
 
-# currently compatible machines
-#
-# myd-ld25x-oee (M33) needs hal_stm32, which the openKylin mirror does not
-# carry yet.
+# qemu-aarch64 is currently supported. myd-ld25x-oee (M33) needs hal_stm32,
+# which the openKylin mirror does not carry yet.
 COMPATIBLE_MACHINE = "qemu-aarch64"
 
 # common part to build zephyr image
