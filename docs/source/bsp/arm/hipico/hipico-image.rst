@@ -90,17 +90,15 @@ oebuild是openeuler构建开发环境的工具，可以根据配置自动拉取d
 
    **ARM32 hard-float 与 HiPico 预编译组件的兼容性说明**
 
-   当前 ARM32 外部工具链已切换为 hard-float（``arm-openeuler-linux-gnueabihf``），
-   但 HiPico/cv610-ai-ipc 使用的厂商预编译组件（如 ``libsecurec.a``、
+   HiPico/cv610-ai-ipc 使用的厂商预编译组件（如 ``libsecurec.a``、
    ``hi_mpp_sample`` 中的 MPP/SVP 库以及 ``sparklinkctrl``/``sparklinkd``）
-   仍按 soft-float/softfp ABI 提供。为使镜像构建和 CI/CD 通过，相关 recipe
-   暂时加入了 ``-Wl,--no-warn-mismatch``、示例代码 hard-float 编译选项以及针对
-   预编译二进制的 ``file-rdeps``/``SKIP_FILEDEPS`` 兼容处理。
+   仍按 soft-float/softfp ABI 提供，不能与 hard-float rootfs 的浮点调用约定
+   和动态加载器（``/lib/ld-linux.so.3``）兼容。因此这两个机器固定使用软浮点
+   ARM32 工具链（``openeuler_gcc_arm32le-soft``、``arm-openeuler-linux-gnueabi``、
+   ``DEFAULTTUNE = "armv7a"``），其它 ARM32 目标继续使用 hard-float 工具链。
 
-   上述处理仅用于保证编译和镜像生成，无法改变预编译组件的 ABI；运行时
-   hard-float rootfs 与 soft-float/softfp 预编译库或程序之间仍可能存在 ABI 或
-   动态加载器（``/lib/ld-linux.so.3``）兼容性问题。根本解决方案是使用 hard-float
-   工具链重新构建并发布这些预编译库和用户态程序，替换完成后应移除相关兼容处理。
+   根本解决方案仍是使用 hard-float 工具链重新构建并发布这些预编译库和
+   用户态程序；替换完成后可移除上述软浮点工具链配置。
 
 .. note::
 
