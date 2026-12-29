@@ -6,23 +6,21 @@ repos:
 - yocto-poky
 - yocto-meta-openembedded
 local_conf: |+
-  MCS_FEATURES ?= "openamp external-firmware"
+  MCS_FEATURES ?= "openamp zephyr"
   DISTRO_FEATURES:append = " mcs"
 
-  # zephyr.elf built by the external west workspace. Replace
-  # /path/to/zephyrproject with your own workspace and keep the container
-  # mount below in sync. The openamp_rsc_table sample sets KERNEL_BIN_NAME,
-  # so the artifact is zephyr_openamp_rsc_table.elf, installed as
-  # /lib/firmware/zephyr.elf.
-  MCS_FIRMWARE_ELF ?= "/path/to/zephyrproject/builds/qemu_mcs_remote/zephyr/zephyr_openamp_rsc_table.elf"
+  # zephyr-image builds the client firmware from the pinned openKylin Zephyr
+  # source by default. For debugging with firmware built in an external west
+  # workspace, use qemu-aarch64-mcs-external-firmware.yaml instead.
 
-layers: []
+layers:
+- yocto-meta-openeuler/rtos/meta-openeuler-rtos
+- yocto-meta-openeuler/rtos/meta-zephyr
 docker_param:
   image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
   parameters: -itd --network host --cap-add NET_ADMIN
   volumns:
   - /dev/net/tun:/dev/net/tun
-  - /path/to/zephyrproject:/path/to/zephyrproject:ro
   command: bash
 bitbake_cmds:
 - bitbake openeuler-image-mcs
