@@ -7,11 +7,8 @@ inherit pkgconfig
 
 OPENEULER_LOCAL_NAME = "hipico_mpp_sample"
 
-# Vendor prebuilt MPP/SVP libraries use the soft-float ABI; build the samples
-# as hard-float and allow linking those libraries with --no-warn-mismatch.
 SRC_URI = " \
         file://hipico_mpp_sample \
-        file://0001-mpp-sample-build-with-hard-float.patch \
 "
 
 S = "${WORKDIR}"

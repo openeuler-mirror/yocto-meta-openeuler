@@ -7,10 +7,7 @@ DEPENDS = "update-rc.d-native"
 
 OPENEULER_LOCAL_NAME = "hipico_hardware_driver"
 
-# reg-tools links vendor-prebuilt soft-float libsecurec.a into hard-float btools;
-# the securec API has no floating point arguments, so allow the ABI attribute mismatch.
 SRC_URI = " file://hipico_hardware_driver \
-        file://0001-reg-tools-allow-linking-prebuilt-soft-float-libsecurec.patch \
         ${@bb.utils.contains('DISTRO_FEATURES', 'systemd', ' file://hipico-bsp.service ', '', d)} \
         file://rcS \
         file://inittab \
@@ -21,10 +18,7 @@ SRC_URI = " file://hipico_hardware_driver \
 
 S = "${WORKDIR}/hipico_hardware_driver"
 
-# Vendor-prebuilt sparklink binaries depend on the soft-float dynamic loader
-# (ld-linux.so.3), which is not provided by the hard-float glibc package.
-INSANE_SKIP:${PN} += "already-stripped file-rdeps"
-SKIP_FILEDEPS = "1"
+INSANE_SKIP:${PN} += "already-stripped"
 FILES:${PN} = "${sysconfdir} ${systemd_system_unitdir} /usr/sbin /usr/bin /ko /etc /root"
 
 do_compile () {
