@@ -20,6 +20,7 @@ gcc/                             # .oebuild/toolchains/gcc/（旧路径 cross-to
 │   ├── config_aarch64            # arm64   + glibc 2.38  + gcc 12.3.0  （CI 构建）
 │   ├── config_aarch64-musl       # arm64   + musl 1.2.3  + gcc 10.3.0  （LEGACY，见下）
 │   ├── config_arm32              # arm32   + glibc 2.38  + gcc 12.3.0  （hard-float，CI 构建）
+│   ├── config_arm32-soft         # arm32   + glibc 2.38  + gcc 12.3.0  （soft-float，hipico/cv610）
 │   ├── config_arm32-musl         # arm32   + musl 1.2.4  + gcc 12.3.0  （CI 构建）
 │   ├── config_riscv64            # riscv64 + glibc 2.38  + gcc 12.3.0  （CI 构建）
 │   ├── config_riscv64-musl       # riscv64 + musl 1.2.4  + gcc 12.3.0  （社区自建，未上 CI）
@@ -136,6 +137,7 @@ can create openEuler Embedded cross-chains tools by follows:
 cp config_aarch64 .config && ct-ng build
 cp config_aarch64-musl .config && ct-ng build
 cp config_arm32 .config && ct-ng build
+cp config_arm32-soft .config && ct-ng build
 cp config_arm32-musl .config && ct-ng build
 cp config_x86_64 .config && ct-ng build
 cp config_riscv64 .config && ct-ng build
@@ -208,6 +210,7 @@ crosstool-NG 默认输出到 `${HOME}/x-tools/<target-triple>/`。CI 流水线
 | ----------------------------------- | ------------------------------------- |
 | aarch64-openeuler-linux-gnu         | openeuler_gcc_arm64le.tar.gz          |
 | arm-openeuler-linux-gnueabihf       | openeuler_gcc_arm32le.tar.gz          |
+| arm-openeuler-linux-gnueabi         | openeuler_gcc_arm32le-soft.tar.gz     |
 | x86_64-openeuler-linux-gnu          | openeuler_gcc_x86_64.tar.gz           |
 | riscv64-openeuler-linux-gnu         | openeuler_gcc_riscv64.tar.gz          |
 | arm-openeuler-linux-musleabi        | openeuler_gcc_arm32le-musl.tar.gz     |

@@ -174,6 +174,7 @@ main() {
 	echo "    'cp config_aarch64 .config && ct-ng build'      for aarch64 + glibc"
 	echo "    'cp config_aarch64-musl .config && ct-ng build' for aarch64 + musl  (LEGACY)"
 	echo "    'cp config_arm32 .config && ct-ng build'        for arm32 + glibc"
+	echo "    'cp config_arm32-soft .config && ct-ng build'   for arm32 + glibc (soft-float)"
 	echo "    'cp config_arm32-musl .config && ct-ng build'  for arm32 + musl"
 	echo "    'cp config_x86_64 .config && ct-ng build'       for x86_64 + glibc"
 	echo "    'cp config_riscv64 .config && ct-ng build'     for riscv64 + glibc"

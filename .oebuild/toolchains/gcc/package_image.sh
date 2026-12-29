@@ -3,9 +3,9 @@
 # package_image.sh — 将已构建好的 GCC 交叉编译链打包成工具链镜像
 #
 # 流程：
-#   1) 从 X_TOOLS_DIR 收集四套已构建的 GCC 工具链（aarch64/arm32/riscv64/x86_64）；
+#   1) 从 X_TOOLS_DIR 收集五套已构建的 GCC 工具链（aarch64/arm32/riscv64/x86_64 + arm32 软浮点）；
 #   2) 在临时构建上下文中按 openeuler.bbclass 约定重命名为
-#      openeuler_gcc_{arm64le,arm32le,riscv64,x86_64}；
+#      openeuler_gcc_{arm64le,arm32le,arm32le-soft,riscv64,x86_64}；
 #   3) 基于 openEuler 24.03 生成 Dockerfile 并构建工具链镜像；
 #   4) 默认只构建本地镜像，不推送；只有显式指定 --push 才执行 docker push。
 #
@@ -79,10 +79,10 @@ usage() {
   -h, --help               显示帮助
 
 说明:
-  脚本按以下对应关系收集四套工具链：
+  脚本按以下对应关系收集五套工具链：
     aarch64-openeuler-linux-gnu         -> openeuler_gcc_arm64le
     arm-openeuler-linux-gnueabihf       -> openeuler_gcc_arm32le
-      （兼容 arm-openeuler-linux-gnueabi）
+    arm-openeuler-linux-gnueabi         -> openeuler_gcc_arm32le-soft
     riscv64-openeuler-linux-gnu         -> openeuler_gcc_riscv64
     x86_64-openeuler-linux-gnu          -> openeuler_gcc_x86_64
   如果 X_TOOLS_DIR 中已经是对应的 openeuler_gcc_* 目录名，也会直接使用。
@@ -165,7 +165,8 @@ info "toolchain source: ${X_TOOLS_DIR}"
 # 目标目录名 -> 候选源目录名
 TC_SPECS=(
 	"openeuler_gcc_arm64le:aarch64-openeuler-linux-gnu"
-	"openeuler_gcc_arm32le:arm-openeuler-linux-gnueabihf arm-openeuler-linux-gnueabi"
+	"openeuler_gcc_arm32le:arm-openeuler-linux-gnueabihf"
+	"openeuler_gcc_arm32le-soft:arm-openeuler-linux-gnueabi"
 	"openeuler_gcc_riscv64:riscv64-openeuler-linux-gnu"
 	"openeuler_gcc_x86_64:x86_64-openeuler-linux-gnu"
 )
@@ -230,13 +231,14 @@ FROM ${BASE_IMAGE}
 
 ARG TOOLCHAIN_VERSION=master
 LABEL org.opencontainers.image.title="openEuler Embedded GCC toolchains"
-LABEL org.opencontainers.image.description="GCC cross toolchains for aarch64/arm32/riscv64/x86-64"
+LABEL org.opencontainers.image.description="GCC cross toolchains for aarch64/arm32 (hard/soft)/riscv64/x86-64"
 LABEL org.opencontainers.image.version="\${TOOLCHAIN_VERSION}"
 LABEL org.opencontainers.image.source="https://atomgit.com/openeuler/yocto-meta-openeuler"
 
 # Keep the same paths openeuler.bbclass expects.
 COPY --chown=1000:1000 toolchains/openeuler_gcc_arm64le /usr1/openeuler/gcc/openeuler_gcc_arm64le
 COPY --chown=1000:1000 toolchains/openeuler_gcc_arm32le /usr1/openeuler/gcc/openeuler_gcc_arm32le
+COPY --chown=1000:1000 toolchains/openeuler_gcc_arm32le-soft /usr1/openeuler/gcc/openeuler_gcc_arm32le-soft
 COPY --chown=1000:1000 toolchains/openeuler_gcc_riscv64 /usr1/openeuler/gcc/openeuler_gcc_riscv64
 COPY --chown=1000:1000 toolchains/openeuler_gcc_x86_64 /usr1/openeuler/gcc/openeuler_gcc_x86_64
 
@@ -282,6 +284,7 @@ Toolchain image ready:
 Toolchains packaged:
   openeuler_gcc_arm64le <- ${TC_SOURCES[openeuler_gcc_arm64le]}
   openeuler_gcc_arm32le <- ${TC_SOURCES[openeuler_gcc_arm32le]}
+  openeuler_gcc_arm32le-soft <- ${TC_SOURCES[openeuler_gcc_arm32le-soft]}
   openeuler_gcc_riscv64 <- ${TC_SOURCES[openeuler_gcc_riscv64]}
   openeuler_gcc_x86_64  <- ${TC_SOURCES[openeuler_gcc_x86_64]}
 EOF

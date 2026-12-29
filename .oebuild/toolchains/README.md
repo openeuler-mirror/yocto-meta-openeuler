@@ -12,7 +12,7 @@ toolchains/
 ├── menu.sh                  # 统一构建入口（交互式菜单 / 命令行调用）
 ├── README.md                 # 本文件
 ├── gcc/                      # GCC 交叉编译链（crosstool-NG 驱动）
-│   ├── configs/              #   7 个架构 + libc 组合的 config_*
+│   ├── configs/              #   8 个架构 + libc 组合的 config_*
 │   ├── patches/             #   OE 专有补丁
 │   ├── prepare.sh            #   下载源码 + 解包 + 应用补丁
 │   ├── update.sh             #   GCC 头文件特性 + config 路径刷新
@@ -48,6 +48,7 @@ toolchains/
 | gcc-aarch64 | gcc/ | arm64 | glibc 2.38 | gcc 12.3.0 | aarch64-openeuler-linux-gnu |
 | gcc-aarch64-musl | gcc/ | arm64 | musl 1.2.3 | gcc 10.3.0 | aarch64-openeuler-linux-musl |
 | gcc-arm32 | gcc/ | arm32 | glibc 2.38 | gcc 12.3.0 | arm-openeuler-linux-gnueabihf |
+| gcc-arm32-soft | gcc/ | arm32 | glibc 2.38 | gcc 12.3.0 | arm-openeuler-linux-gnueabi |
 | gcc-arm32-musl | gcc/ | arm32 | musl 1.2.4 | gcc 12.3.0 | arm-openeuler-linux-musleabi |
 | gcc-x86_64 | gcc/ | x86_64 | glibc 2.38 | gcc 12.3.0 | x86_64-openeuler-linux-gnu |
 | gcc-riscv64 | gcc/ | riscv64 | glibc 2.38 | gcc 12.3.0 | riscv64-openeuler-linux-gnu |
