@@ -18,7 +18,9 @@ Usage:
         --print-manifest-entries
 
 The openKylin manifests pin every project to a full commit SHA, so no network
-access is needed to resolve revisions.
+access is needed to resolve revisions. Projects explicitly selected with
+--projects are kept even when group-filter disables their group (used for
+zephyr-xenlib, whose xen group is disabled by default).
 """
 
 import argparse
@@ -51,18 +53,29 @@ def active_projects(manifest, selected=None, zephyr_rev=None):
     default_remote = manifest.get("defaults", {}).get("remote")
     group_filter = manifest.get("group-filter") or []
 
+    all_projects = manifest.get("projects", [])
+    if selected is not None:
+        known = {p["name"] for p in all_projects}
+        missing = sorted(set(selected) - known)
+        if missing:
+            raise SystemExit("projects not in the manifest: %s" % ", ".join(missing))
+
     projects = []
-    for project in manifest.get("projects", []):
-        groups = project.get("groups") or []
-        enabled = True
-        for entry in group_filter:
-            if entry.startswith("-"):
-                if entry[1:] in groups:
+    for project in all_projects:
+        if selected is not None:
+            if project["name"] not in selected:
+                continue
+        else:
+            groups = project.get("groups") or []
+            enabled = True
+            for entry in group_filter:
+                if entry.startswith("-"):
+                    if entry[1:] in groups:
+                        enabled = False
+                elif entry not in groups:
                     enabled = False
-            elif entry not in groups:
-                enabled = False
-        if not enabled:
-            continue
+            if not enabled:
+                continue
 
         revision = project.get("revision", "")
         if not re.fullmatch(r"[0-9a-f]{40}", revision):
@@ -85,13 +98,6 @@ def active_projects(manifest, selected=None, zephyr_rev=None):
                 "path": project["path"],
             }
         )
-
-    if selected is not None:
-        known = {p["name"] for p in projects}
-        missing = sorted(set(selected) - known)
-        if missing:
-            raise SystemExit("projects not in the manifest: %s" % ", ".join(missing))
-        projects = [p for p in projects if p["name"] in selected]
 
     if zephyr_rev:
         if not re.fullmatch(r"[0-9a-f]{40}", zephyr_rev):

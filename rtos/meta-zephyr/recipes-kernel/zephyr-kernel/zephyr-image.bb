@@ -3,8 +3,8 @@ DESCRIPTION = "This recipe is a bridge to build zephyr image in openEuler Embedd
 
 # currently compatible machines
 #
-# kp920 (xen/xenvm) needs the zephyr-xenlib module and myd-ld25x-oee (M33) needs
-# hal_stm32; the openKylin mirror carries neither yet.
+# myd-ld25x-oee (M33) needs hal_stm32, which the openKylin mirror does not
+# carry yet.
 COMPATIBLE_MACHINE = "qemu-aarch64"
 
 # common part to build zephyr image
@@ -25,22 +25,16 @@ python () {
     mcs_features = (d.getVar('MCS_FEATURES') or '').split()
     distro_features = d.getVar('DISTRO_FEATURES').split()
 
-    def select_xenvm():
-        if 'zephyr-xenlib' not in (d.getVar('OPENEULER_REPO_NAMES') or ''):
-            bb.fatal("the xenvm board needs the zephyr-xenlib module, which "
-                     "the openKylin mirror does not carry yet")
-        d.setVar('ZEPHYR_BOARD', 'xenvm/xenvm/gicv3')
-
     if machine == 'qemu-aarch64':
         if 'jailhouse' in mcs_features:
             d.setVar('ZEPHYR_BOARD', 'qemu_cortex_a53/qemu_cortex_a53/ivshmem')
         elif 'xen' in distro_features:
-            select_xenvm()
+            d.setVar('ZEPHYR_BOARD', 'xenvm/xenvm/gicv3')
         elif 'openamp' in mcs_features:
             d.setVar('ZEPHYR_BOARD', 'qemu_cortex_a53/qemu_cortex_a53/remote')
     elif machine == 'kp920':
         if 'xen' in distro_features:
-            select_xenvm()
+            d.setVar('ZEPHYR_BOARD', 'xenvm/xenvm/gicv3')
     elif machine == 'myd-ld25x-oee':
         d.setVar('ZEPHYR_BOARD', 'stm32mp257f_ev1/stm32mp257fxx/m33')
 }

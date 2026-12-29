@@ -2,13 +2,13 @@
 # https://gitee.com/openkylin/zephyr-build/raw/zephyr-4.5-lxc/west.yml
 # Do not edit; re-run the generator instead.
 #
-# Projects: libmetal, open-amp, zephyr
+# Projects: libmetal, open-amp, zephyr, zephyr-xenlib
 #
 # openeuler.bbclass shallow fetches every project at the commit pinned in
 # .oebuild/manifest.yaml into the shared ${OPENEULER_SP_DIR}/openeuler
 # checkout; the file:// URIs below refer to those checkouts.
 
-OPENEULER_REPO_NAMES = "zephyr-openkylin-zephyr zephyr-openkylin-libmetal zephyr-openkylin-open-amp"
+OPENEULER_REPO_NAMES = "zephyr-openkylin-zephyr zephyr-openkylin-libmetal zephyr-openkylin-open-amp zephyr-openkylin-zephyr-xenlib"
 
 SRC_URI_PATCHES ?= ""
 
@@ -16,10 +16,11 @@ SRC_URI = "\
     file://zephyr-openkylin-zephyr;subdir=zephyr_project \
     file://zephyr-openkylin-libmetal;subdir=zephyr_project \
     file://zephyr-openkylin-open-amp;subdir=zephyr_project \
+    file://zephyr-openkylin-zephyr-xenlib;subdir=zephyr_project \
     ${SRC_URI_PATCHES} \
 "
 
-ZEPHYR_UNPACK_RENAMES = "zephyr-openkylin-zephyr:zephyr zephyr-openkylin-libmetal:modules/hal/libmetal zephyr-openkylin-open-amp:modules/lib/open-amp"
+ZEPHYR_UNPACK_RENAMES = "zephyr-openkylin-zephyr:zephyr zephyr-openkylin-libmetal:modules/hal/libmetal zephyr-openkylin-open-amp:modules/lib/open-amp zephyr-openkylin-zephyr-xenlib:modules/lib/zephyr-xenlib"
 
 ZEPHYR_SRC_SUBDIR = "zephyr"
 ZEPHYR_SRC_DIR = "${S}/${ZEPHYR_SRC_SUBDIR}"
@@ -27,6 +28,7 @@ ZEPHYR_SRC_DIR = "${S}/${ZEPHYR_SRC_SUBDIR}"
 ZEPHYR_MODULES = "\
 ${S}/modules/hal/libmetal\;\
 ${S}/modules/lib/open-amp\;\
+${S}/modules/lib/zephyr-xenlib\;\
 "
 
 PV = "4.5.99"
