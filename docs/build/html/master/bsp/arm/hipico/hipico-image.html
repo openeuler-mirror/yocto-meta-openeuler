@@ -191,6 +191,18 @@ oebuild<span class="w"> </span>bitbake<span class="w"> </span>openeuler-image
 <p>其中<code class="docutils literal notranslate"><span class="pre">uImage</span></code>和<code class="docutils literal notranslate"><span class="pre">openeuler-image-hipico-20241024150144.rootfs.ubi</span></code>分别是内核和根文件系统的部署件，可通过烧录工具直接烧录到系统中。</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
+<p><strong>ARM32 hard-float 与 HiPico 预编译组件的兼容性说明</strong></p>
+<p>HiPico/cv610-ai-ipc 使用的厂商预编译组件（如 <code class="docutils literal notranslate"><span class="pre">libsecurec.a</span></code>、
+<code class="docutils literal notranslate"><span class="pre">hi_mpp_sample</span></code> 中的 MPP/SVP 库以及 <code class="docutils literal notranslate"><span class="pre">sparklinkctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">sparklinkd</span></code>）
+仍按 soft-float/softfp ABI 提供，不能与 hard-float rootfs 的浮点调用约定
+和动态加载器（<code class="docutils literal notranslate"><span class="pre">/lib/ld-linux.so.3</span></code>）兼容。因此这两个机器固定使用软浮点
+ARM32 工具链（<code class="docutils literal notranslate"><span class="pre">openeuler_gcc_arm32le-soft</span></code>、<code class="docutils literal notranslate"><span class="pre">arm-openeuler-linux-gnueabi</span></code>、
+<code class="docutils literal notranslate"><span class="pre">DEFAULTTUNE</span> <span class="pre">=</span> <span class="pre">&quot;armv7a&quot;</span></code>），其它 ARM32 目标继续使用 hard-float 工具链。</p>
+<p>根本解决方案仍是使用 hard-float 工具链重新构建并发布这些预编译库和
+用户态程序；替换完成后可移除上述软浮点工具链配置。</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
 <p><strong>怎么获取u-boot?</strong></p>
 <p>可在以下仓库链接中获取u-boot源码：</p>
 <p><a class="reference external" href="https://gitee.com/hieuler-pico/u-boot">https://gitee.com/hieuler-pico/u-boot</a></p>
@@ -258,6 +270,7 @@ oebuild<span class="w"> </span>bitbake<span class="w"> </span>openeuler-image
       <dd><a href="../../../../openEuler-23.03/index.html">openEuler-23.03</a></dd>
       <dd><a href="../../../../openEuler-23.09/index.html">openEuler-23.09</a></dd>
       <dd><a href="../../../../openEuler-24.03-LTS/bsp/arm/hipico/hipico-image.html">openEuler-24.03-LTS</a></dd>
+      <dd><a href="../../../../openEuler-24.03-LTS-SP5/bsp/arm/hipico/hipico-image.html">openEuler-24.03-LTS-SP5</a></dd>
       <dd><a href="../../../../openEuler-24.09/index.html">openEuler-24.09</a></dd>
       <dd><a href="../../../../openEuler-25.03/bsp/arm/hipico/hipico-image.html">openEuler-25.03</a></dd>
       <dd><a href="../../../../openEuler-26.03/bsp/arm/hipico/hipico-image.html">openEuler-26.03</a></dd>

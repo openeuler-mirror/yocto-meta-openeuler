@@ -165,20 +165,17 @@ resource table 拷贝后再解除暂停，因此 Client OS 的配置需要同时
 <section id="id3">
 <h2>Xen 构建指导<a class="headerlink" href="#id3" title="Permalink to this heading"></a></h2>
 <p>目前已在 yocto-meta-openeuler 中实现了对 QEMU-ARM64 和 KP920 的支持。
-QEMU-ARM64 的 Client OS 以外部 Zephyr 4.5 工作区构建的固件为例。</p>
+QEMU-ARM64 的 Client OS 由 <code class="docutils literal notranslate"><span class="pre">rtos/meta-zephyr</span></code> 层基于 openKylin Zephyr 4.5.99
+源码构建。</p>
 <section id="zephyr">
 <h3>构建 Zephyr 固件<a class="headerlink" href="#zephyr" title="Permalink to this heading"></a></h3>
 <p>MCS Xen 的 Client OS 使用 Zephyr 的 <code class="docutils literal notranslate"><span class="pre">openamp_rsc_table</span></code> 样例，板级配置为
-<code class="docutils literal notranslate"><span class="pre">xenvm/xenvm/gicv3</span></code>。在已合入 MCS Xen transport 补丁的 Zephyr 4.5 工作区中执行：</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>west<span class="w"> </span>build<span class="w"> </span>-b<span class="w"> </span>xenvm/xenvm/gicv3<span class="w"> </span>-d<span class="w"> </span>build-xen<span class="w"> </span><span class="se">\</span>
-<span class="w">    </span>zephyr/samples/subsys/ipc/openamp_rsc_table
-</pre></div>
-</div>
-<p>构建产物为：</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">build-xen/zephyr/zephyr_openamp_rsc_table.elf</span></code>：MICA 解析 resource table 使用；</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">build-xen/zephyr/zephyr_openamp_rsc_table.bin</span></code>：Xen 引导 DomU 使用的原始镜像。</p></li>
-</ul>
+<code class="docutils literal notranslate"><span class="pre">xenvm/xenvm/gicv3</span></code>。Zephyr 4.5.99 源码以及 <code class="docutils literal notranslate"><span class="pre">libmetal</span></code>、<code class="docutils literal notranslate"><span class="pre">open-amp</span></code>、
+<code class="docutils literal notranslate"><span class="pre">zephyr-xenlib</span></code> 模块由 <code class="docutils literal notranslate"><span class="pre">.oebuild/manifest.yaml</span></code> 固定版本并浅克隆到共享
+checkout，MCS 补丁通过 <code class="docutils literal notranslate"><span class="pre">zephyr-image</span></code> recipe 的 <code class="docutils literal notranslate"><span class="pre">SRC_URI_PATCHES</span></code> 应用，
+无需单独准备 Zephyr 工作区。当 <code class="docutils literal notranslate"><span class="pre">DISTRO_FEATURES</span></code> 包含 <code class="docutils literal notranslate"><span class="pre">xen</span></code> 时，
+<code class="docutils literal notranslate"><span class="pre">zephyr-image</span></code> 会自动选择 <code class="docutils literal notranslate"><span class="pre">xenvm/xenvm/gicv3</span></code> 板型，并将构建产物安装为
+<code class="docutils literal notranslate"><span class="pre">/lib/firmware/zephyr.elf</span></code> 和 <code class="docutils literal notranslate"><span class="pre">/lib/firmware/zephyr.bin</span></code>。</p>
 <p>该样例的板级配置文件 <code class="docutils literal notranslate"><span class="pre">boards/xenvm_xenvm_gicv3.conf</span></code> 已使能 Xen transport：</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">CONFIG_IPM=n</span>
 <span class="go">CONFIG_OPENAMP_RSC_TABLE_XEN=y</span>
@@ -200,19 +197,22 @@ QEMU-ARM64 的 Client OS 以外部 Zephyr 4.5 工作区构建的固件为例。<
 <li><p>推荐直接使用 Xen 样例工程
 <code class="docutils literal notranslate"><span class="pre">.oebuild/samples/aarch64/qemu-aarch64-mcs-xen.yaml</span></code>，或参考其中的配置创建
 构建目录。样例的关键配置如下：</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="l l-Scalar l-Scalar-Plain">MCS_FEATURES ?= "external-firmware xen"</span>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="l l-Scalar l-Scalar-Plain">MCS_FEATURES ?= "zephyr xen"</span>
 <span class="l l-Scalar l-Scalar-Plain">DISTRO_FEATURES:append = " mcs xen"</span>
-<span class="l l-Scalar l-Scalar-Plain">MCS_FIRMWARE_ELF ?= "/path/to/zephyrproject/build-xen/zephyr/zephyr_openamp_rsc_table.elf"</span>
-<span class="l l-Scalar l-Scalar-Plain">MCS_FIRMWARE_BIN ?= "/path/to/zephyrproject/build-xen/zephyr/zephyr_openamp_rsc_table.bin"</span>
+
+<span class="l l-Scalar l-Scalar-Plain">layers</span><span class="p p-Indicator">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">yocto-meta-openeuler/rtos/meta-zephyr</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">external-firmware</span></code> 表示 Client OS 使用外部工作区构建的固件（样例为 Zephyr）；
-<code class="docutils literal notranslate"><span class="pre">MCS_FIRMWARE_ELF</span></code> 和 <code class="docutils literal notranslate"><span class="pre">MCS_FIRMWARE_BIN</span></code> 需要指向实际产物，并确保
-该路径在 oebuild 构建容器内可见（可以将 Zephyr 工作区只读挂载到容器中）。
-固件不限于 Zephyr：任何实现 MCS Client 接口（OpenAMP resource table 与
-micad 使用的 rpmsg 端点）的 RTOS 或裸机程序都可以通过 <code class="docutils literal notranslate"><span class="pre">external-firmware</span></code>
-安装。产物默认安装为 <code class="docutils literal notranslate"><span class="pre">zephyr.elf</span></code>/<code class="docutils literal notranslate"><span class="pre">zephyr.bin</span></code>，可用
-<code class="docutils literal notranslate"><span class="pre">MCS_FIRMWARE_NAME</span></code> 修改，此时需同步修改下文 Xen 配置中的 kernel 路径。</p>
+<p><code class="docutils literal notranslate"><span class="pre">zephyr</span></code> 表示 Client OS 使用 <code class="docutils literal notranslate"><span class="pre">rtos/meta-zephyr</span></code> 层构建的 in-tree
+Zephyr 固件，<code class="docutils literal notranslate"><span class="pre">xen</span></code> 用于启用 Xen 支持；<code class="docutils literal notranslate"><span class="pre">meta-zephyr</span></code> 层必须加入
+<code class="docutils literal notranslate"><span class="pre">layers</span></code> 才能构建 <code class="docutils literal notranslate"><span class="pre">zephyr-image</span></code>。固件产物随镜像安装为
+<code class="docutils literal notranslate"><span class="pre">/lib/firmware/zephyr.elf</span></code> 与 <code class="docutils literal notranslate"><span class="pre">/lib/firmware/zephyr.bin</span></code>。</p>
+<p>如需使用外部工作区构建好的固件调试定位，可使用
+<code class="docutils literal notranslate"><span class="pre">.oebuild/samples/aarch64/qemu-aarch64-mcs-xen-external-firmware.yaml</span></code>，
+或把 <code class="docutils literal notranslate"><span class="pre">MCS_FEATURES</span></code> 改为 <code class="docutils literal notranslate"><span class="pre">external-firmware</span> <span class="pre">xen</span></code> 并设置
+<code class="docutils literal notranslate"><span class="pre">MCS_FIRMWARE_ELF</span></code> 与 <code class="docutils literal notranslate"><span class="pre">MCS_FIRMWARE_BIN</span></code>，由 <code class="docutils literal notranslate"><span class="pre">mcs-firmware</span></code> recipe
+安装外部固件，无需重新构建 Zephyr 源码。</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>不要将 <code class="docutils literal notranslate"><span class="pre">openamp</span></code> 加入 <code class="docutils literal notranslate"><span class="pre">MCS_FEATURES</span></code>。<code class="docutils literal notranslate"><span class="pre">openamp</span></code> 会使镜像同时继承
@@ -487,6 +487,7 @@ xen 的 Zephyr 镜像。该示例基于 Zephyr 3.7.1。</p>
       <dd><a href="../../../../openEuler-23.03/index.html">openEuler-23.03</a></dd>
       <dd><a href="../../../../openEuler-23.09/index.html">openEuler-23.09</a></dd>
       <dd><a href="../../../../openEuler-24.03-LTS/index.html">openEuler-24.03-LTS</a></dd>
+      <dd><a href="../../../../openEuler-24.03-LTS-SP5/features/mica/virtualization/xen.html">openEuler-24.03-LTS-SP5</a></dd>
       <dd><a href="../../../../openEuler-24.09/index.html">openEuler-24.09</a></dd>
       <dd><a href="../../../../openEuler-25.03/index.html">openEuler-25.03</a></dd>
       <dd><a href="../../../../openEuler-26.03/features/mica/virtualization/xen.html">openEuler-26.03</a></dd>

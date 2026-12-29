@@ -150,11 +150,15 @@ Jailhouse 的第一个 cell 叫 Root Cell，这是一个特权Cell，内部运�
 <h3>方法一：使用 oebuild 构建<a class="headerlink" href="#oebuild" title="Permalink to this heading"></a></h3>
 <blockquote>
 <div><p>openEuler Embedded 目前支持在 qemu-arm64 和 RPI4 上运行 Jailhouse，默认集成到了 openeuler-image-mcs 镜像，构建方法可参考 <a class="reference internal" href="../mica_core/build.html#mcs-build"><span class="std std-ref">mcs镜像构建指导</span></a>。</p>
-<p>请注意，需要修改 oebuild 的编译配置文件 compile.yaml，把 MCS_FEATURES 中的 openamp 改成 jailhouse，
-例如 <code class="docutils literal notranslate"><span class="pre">MCS_FEATURES</span> <span class="pre">=</span> <span class="pre">&quot;jailhouse</span> <span class="pre">external-firmware&quot;</span></code>，其中 external-firmware 表示 client OS 使用
-外部工作区构建的固件（样例为 Zephyr，也可以是其它遵循 MCS 接口的 RTOS 或裸机程序）。
-也可以直接使用样例配置 <code class="docutils literal notranslate"><span class="pre">.oebuild/samples/aarch64/qemu-aarch64-mcs-jailhouse.yaml</span></code>
-生成 qemu-aarch64 构建工程。</p>
+<p>请注意，需要修改 oebuild 的编译配置文件 compile.yaml，把 MCS_FEATURES 中的 openamp 改成 jailhouse。
+默认使用源码集成方式：<code class="docutils literal notranslate"><span class="pre">MCS_FEATURES</span> <span class="pre">=</span> <span class="pre">&quot;jailhouse</span> <span class="pre">zephyr&quot;</span></code>，并将
+<code class="docutils literal notranslate"><span class="pre">rtos/meta-zephyr</span></code> 层加入 <code class="docutils literal notranslate"><span class="pre">layers</span></code>，由 <code class="docutils literal notranslate"><span class="pre">zephyr-image</span></code> recipe 构建 Client OS
+固件。可直接使用样例配置 <code class="docutils literal notranslate"><span class="pre">.oebuild/samples/aarch64/qemu-aarch64-mcs-jailhouse.yaml</span></code>
+生成 qemu-aarch64 构建工程。
+如需使用外部工作区已构建好的固件调试定位，可将 <code class="docutils literal notranslate"><span class="pre">zephyr</span></code> 替换为
+<code class="docutils literal notranslate"><span class="pre">external-firmware``（``MCS_FEATURES</span> <span class="pre">=</span> <span class="pre">&quot;jailhouse</span> <span class="pre">external-firmware&quot;</span></code>）并设置
+<code class="docutils literal notranslate"><span class="pre">MCS_FIRMWARE_ELF</span></code>，对应样例为
+<code class="docutils literal notranslate"><span class="pre">.oebuild/samples/aarch64/qemu-aarch64-mcs-jailhouse-external-firmware.yaml</span></code>。</p>
 </div></blockquote>
 </section>
 <section id="mcs-sdk">
@@ -430,6 +434,7 @@ jailhouse<span class="w"> </span>cell<span class="w"> </span>start<span class="w
       <dd><a href="../../../../openEuler-23.03/index.html">openEuler-23.03</a></dd>
       <dd><a href="../../../../openEuler-23.09/index.html">openEuler-23.09</a></dd>
       <dd><a href="../../../../openEuler-24.03-LTS/index.html">openEuler-24.03-LTS</a></dd>
+      <dd><a href="../../../../openEuler-24.03-LTS-SP5/features/mica/virtualization/jailhouse.html">openEuler-24.03-LTS-SP5</a></dd>
       <dd><a href="../../../../openEuler-24.09/index.html">openEuler-24.09</a></dd>
       <dd><a href="../../../../openEuler-25.03/index.html">openEuler-25.03</a></dd>
       <dd><a href="../../../../openEuler-26.03/features/mica/virtualization/jailhouse.html">openEuler-26.03</a></dd>

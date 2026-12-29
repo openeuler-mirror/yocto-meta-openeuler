@@ -5,7 +5,7 @@ ZedBoard
 
 ZedBoard 是 Digilent 基于 AMD（Xilinx）Zynq-7000 XC7Z020 APSoC 的开发板。
 openEuler Embedded 为它提供 **arm32 验证镜像**：内核、glibc 等组件与 openEuler
-基线对齐，处理器运行在 armv7a/Cortex-A9、soft-float 模式。
+基线对齐，处理器运行在 armv7ahf-vfpv3d16/Cortex-A9、hard-float 模式。
 
 .. image:: images/zedboard.png
    :width: 45%

@@ -39,7 +39,7 @@
 
    .. code-block:: console
 
-      oebuild init buildwork 
+      oebuild init -b openEuler-24.03-LTS-SP5 buildwork 
       # 说明：
       #   * buildwork为存放目录，
       # 假设执行路径位于 /home/user/ ，执行后根据提示进入对应目录
@@ -160,7 +160,7 @@
 
 **启用飞腾开发板**
 
-默认用户名：root，密码：第一次启动没有默认密码，需重新配置，且密码强度有相应要求，需要数字、字母、特殊字符组合最少8位，例如abcd@2024。
+默认用户名：root，密码：openEuler@2021（预设密码，可直接登录；仅限开发测试环境，请勿用于生产或公网）。如需恢复首次登录强制改密的安全策略，可在镜像配方中设置 ``OPENEULER_ROOT_PASSWORD_POLICY = "expire"`` 后重新构建镜像。
 
 将刷写镜像后的SATA硬盘插入主机，通电启用。
 

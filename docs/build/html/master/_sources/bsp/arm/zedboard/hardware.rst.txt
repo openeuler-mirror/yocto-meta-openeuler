@@ -20,7 +20,7 @@ PS（Processing System）外设由 openEuler Embedded 的 5.10 内核直接支�
      - 说明
    * - CPU
      - ``ARCH_ZYNQ`` / ``SMP`` / ``CACHE_L2X0``
-     - 双核 Cortex-A9，armv7a、soft-float
+     - 双核 Cortex-A9，armv7a、hard-float
    * - DDR3
      - 设备树内存节点
      - 512 MB
