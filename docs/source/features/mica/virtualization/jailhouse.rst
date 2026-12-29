@@ -24,11 +24,15 @@ Jailhouse 构建指导
 
    openEuler Embedded 目前支持在 qemu-arm64 和 RPI4 上运行 Jailhouse，默认集成到了 openeuler-image-mcs 镜像，构建方法可参考 :ref:`mcs镜像构建指导 <mcs_build>`。
 
-   请注意，需要修改 oebuild 的编译配置文件 compile.yaml，把 MCS_FEATURES 中的 openamp 改成 jailhouse，
-   例如 ``MCS_FEATURES = "jailhouse external-firmware"``，其中 external-firmware 表示 client OS 使用
-   外部工作区构建的固件（样例为 Zephyr，也可以是其它遵循 MCS 接口的 RTOS 或裸机程序）。
-   也可以直接使用样例配置 ``.oebuild/samples/aarch64/qemu-aarch64-mcs-jailhouse.yaml``
+   请注意，需要修改 oebuild 的编译配置文件 compile.yaml，把 MCS_FEATURES 中的 openamp 改成 jailhouse。
+   默认使用源码集成方式：``MCS_FEATURES = "jailhouse zephyr"``，并将
+   ``rtos/meta-zephyr`` 层加入 ``layers``，由 ``zephyr-image`` recipe 构建 Client OS
+   固件。可直接使用样例配置 ``.oebuild/samples/aarch64/qemu-aarch64-mcs-jailhouse.yaml``
    生成 qemu-aarch64 构建工程。
+   如需使用外部工作区已构建好的固件调试定位，可将 ``zephyr`` 替换为
+   ``external-firmware``（``MCS_FEATURES = "jailhouse external-firmware"``）并设置
+   ``MCS_FIRMWARE_ELF``，对应样例为
+   ``.oebuild/samples/aarch64/qemu-aarch64-mcs-jailhouse-external-firmware.yaml``。
 
 
 方法二：使用 MCS 镜像的 SDK 构建

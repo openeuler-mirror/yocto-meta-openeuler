@@ -36,23 +36,19 @@ Xen 构建指导
 ============
 
 目前已在 yocto-meta-openeuler 中实现了对 QEMU-ARM64 和 KP920 的支持。
-QEMU-ARM64 的 Client OS 以外部 Zephyr 4.5 工作区构建的固件为例。
+QEMU-ARM64 的 Client OS 由 ``rtos/meta-zephyr`` 层基于 openKylin Zephyr 4.5.99
+源码构建。
 
 构建 Zephyr 固件
 ----------------
 
 MCS Xen 的 Client OS 使用 Zephyr 的 ``openamp_rsc_table`` 样例，板级配置为
-``xenvm/xenvm/gicv3``。在已合入 MCS Xen transport 补丁的 Zephyr 4.5 工作区中执行：
-
-.. code-block:: console
-
-   $ west build -b xenvm/xenvm/gicv3 -d build-xen \
-       zephyr/samples/subsys/ipc/openamp_rsc_table
-
-构建产物为：
-
-- ``build-xen/zephyr/zephyr_openamp_rsc_table.elf``：MICA 解析 resource table 使用；
-- ``build-xen/zephyr/zephyr_openamp_rsc_table.bin``：Xen 引导 DomU 使用的原始镜像。
+``xenvm/xenvm/gicv3``。Zephyr 4.5.99 源码以及 ``libmetal``、``open-amp``、
+``zephyr-xenlib`` 模块由 ``.oebuild/manifest.yaml`` 固定版本并浅克隆到共享
+checkout，MCS 补丁通过 ``zephyr-image`` recipe 的 ``SRC_URI_PATCHES`` 应用，
+无需单独准备 Zephyr 工作区。当 ``DISTRO_FEATURES`` 包含 ``xen`` 时，
+``zephyr-image`` 会自动选择 ``xenvm/xenvm/gicv3`` 板型，并将构建产物安装为
+``/lib/firmware/zephyr.elf`` 和 ``/lib/firmware/zephyr.bin``。
 
 该样例的板级配置文件 ``boards/xenvm_xenvm_gicv3.conf`` 已使能 Xen transport：
 
@@ -81,18 +77,22 @@ MCS Xen 的 Client OS 使用 Zephyr 的 ``openamp_rsc_table`` 样例，板级配
 
    .. code-block:: yaml
 
-      MCS_FEATURES ?= "external-firmware xen"
+      MCS_FEATURES ?= "zephyr xen"
       DISTRO_FEATURES:append = " mcs xen"
-      MCS_FIRMWARE_ELF ?= "/path/to/zephyrproject/build-xen/zephyr/zephyr_openamp_rsc_table.elf"
-      MCS_FIRMWARE_BIN ?= "/path/to/zephyrproject/build-xen/zephyr/zephyr_openamp_rsc_table.bin"
 
-   ``external-firmware`` 表示 Client OS 使用外部工作区构建的固件（样例为 Zephyr）；
-   ``MCS_FIRMWARE_ELF`` 和 ``MCS_FIRMWARE_BIN`` 需要指向实际产物，并确保
-   该路径在 oebuild 构建容器内可见（可以将 Zephyr 工作区只读挂载到容器中）。
-   固件不限于 Zephyr：任何实现 MCS Client 接口（OpenAMP resource table 与
-   micad 使用的 rpmsg 端点）的 RTOS 或裸机程序都可以通过 ``external-firmware``
-   安装。产物默认安装为 ``zephyr.elf``/``zephyr.bin``，可用
-   ``MCS_FIRMWARE_NAME`` 修改，此时需同步修改下文 Xen 配置中的 kernel 路径。
+      layers:
+      - yocto-meta-openeuler/rtos/meta-zephyr
+
+   ``zephyr`` 表示 Client OS 使用 ``rtos/meta-zephyr`` 层构建的 in-tree
+   Zephyr 固件，``xen`` 用于启用 Xen 支持；``meta-zephyr`` 层必须加入
+   ``layers`` 才能构建 ``zephyr-image``。固件产物随镜像安装为
+   ``/lib/firmware/zephyr.elf`` 与 ``/lib/firmware/zephyr.bin``。
+
+   如需使用外部工作区构建好的固件调试定位，可使用
+   ``.oebuild/samples/aarch64/qemu-aarch64-mcs-xen-external-firmware.yaml``，
+   或把 ``MCS_FEATURES`` 改为 ``external-firmware xen`` 并设置
+   ``MCS_FIRMWARE_ELF`` 与 ``MCS_FIRMWARE_BIN``，由 ``mcs-firmware`` recipe
+   安装外部固件，无需重新构建 Zephyr 源码。
 
    .. note::
 

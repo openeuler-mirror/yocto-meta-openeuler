@@ -40,24 +40,41 @@
 
         若需要支持 `jailhouse`，请在 oebuild generate 时添加 ``-f mcs/jailhouse``（无需手改 ``compile.yaml``）。
 
-        若需要支持 `xen`，推荐直接使用样例工程
-        ``.oebuild/samples/aarch64/qemu-aarch64-mcs-xen.yaml``，或参考其中的配置创建
-        构建目录。Xen 部署的 Client OS 使用外部工作区构建的固件（样例为 Zephyr），需要在
-        ``compile.yaml`` 的 ``local_conf`` 中设置：
+        MCS 的 Client OS 固件支持两种方式：
+
+        - 源码集成（默认）：``MCS_FEATURES`` 中包含 ``zephyr``，并将
+          ``rtos/meta-zephyr`` 层加入 ``layers``。``zephyr-image`` recipe 基于
+          ``.oebuild/manifest.yaml`` 固定的 openKylin Zephyr 4.5.99 源码（含
+          ``libmetal``、``open-amp``、``zephyr-xenlib``）构建固件，并安装为
+          ``/lib/firmware/zephyr.elf``/``zephyr.bin``。qemu-aarch64 的 bare-metal、
+          Jailhouse、Xen 样例分别为 ``qemu-aarch64-mcs.yaml``、
+          ``qemu-aarch64-mcs-jailhouse.yaml``、``qemu-aarch64-mcs-xen.yaml``。
+        - 外部固件（调试定位）：使用 ``external-firmware`` 替代 ``zephyr``，通过
+          ``MCS_FIRMWARE_ELF``/``MCS_FIRMWARE_BIN`` 安装外部工程（如独立 west
+          工作区）已构建好的固件，便于快速迭代固件而无需重新构建 Yocto 镜像。对应
+          样例为 ``qemu-aarch64-mcs-external-firmware.yaml``、
+          ``qemu-aarch64-mcs-jailhouse-external-firmware.yaml``、
+          ``qemu-aarch64-mcs-xen-external-firmware.yaml``。
+
+        如需在默认源码集成工程上切换为外部固件，可在 ``compile.yaml`` 的
+        ``local_conf`` 中设置：
 
         .. code-block:: yaml
 
-           MCS_FEATURES ?= "external-firmware xen"
-           DISTRO_FEATURES:append = " mcs xen"
-           MCS_FIRMWARE_ELF ?= "/path/to/zephyrproject/build-xen/zephyr/zephyr_openamp_rsc_table.elf"
-           MCS_FIRMWARE_BIN ?= "/path/to/zephyrproject/build-xen/zephyr/zephyr_openamp_rsc_table.bin"
+           MCS_FEATURES:remove = " zephyr "
+           MCS_FEATURES:append = " external-firmware "
+           MCS_FIRMWARE_ELF ?= "/path/to/zephyrproject/builds/qemu_mcs_remote/zephyr/zephyr_openamp_rsc_table.elf"
 
-        ``MCS_FIRMWARE_ELF`` 和 ``MCS_FIRMWARE_BIN`` 必须指向实际构建产物，并确保
-        该路径在 oebuild 构建容器内可见（可以将 Zephyr 工作区只读挂载到容器中）。
-        固件不限于 Zephyr：任何实现 MCS Client 接口（OpenAMP resource table 与
-        micad 使用的 rpmsg 端点）的 RTOS 或裸机程序都可以通过 ``external-firmware``
-        安装。产物默认安装为 ``zephyr.elf``/``zephyr.bin``，可用
+        ``MCS_FIRMWARE_ELF`` 和 Xen 场景所需的 ``MCS_FIRMWARE_BIN`` 必须指向实际
+        构建产物，并确保该路径在 oebuild 构建容器内可见（可以将 Zephyr 工作区只读
+        挂载到容器中）。固件不限于 Zephyr：任何实现 MCS Client 接口（OpenAMP
+        resource table 与 micad 使用的 rpmsg 端点）的 RTOS 或裸机程序都可以通过
+        ``external-firmware`` 安装。产物默认安装为 ``zephyr.elf``/``zephyr.bin``，可用
         ``MCS_FIRMWARE_NAME`` 修改，此时需同步修改 mica/Xen 配置中的路径。
+
+        若需要支持 `xen`，推荐直接使用样例工程
+        ``.oebuild/samples/aarch64/qemu-aarch64-mcs-xen.yaml``，或参考其中的配置创建
+        构建目录；Xen 场景需保证 ``DISTRO_FEATURES`` 包含 ``xen``。
 
         .. note::
 
