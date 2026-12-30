@@ -10,6 +10,10 @@
 # stays available everywhere for debugging.
 #
 # Usage: regen_build.sh <arch> <image_name>
+#
+# GATE_BUILD_SDK=1 in the job environment is passed through to
+# build_image.sh; the daily targets set it so their SDK tasks are
+# included in the regenerated cache.
 
 set -u
 
