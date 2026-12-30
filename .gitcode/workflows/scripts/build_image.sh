@@ -353,10 +353,11 @@ extra = [
     'INHERIT += "rm_work"',
     f'BB_NUMBER_THREADS = "{bb_threads}"',
     f'PARALLEL_MAKE = "-j{bb_threads}"',
-    # xz -9 uses ~674 MiB per thread; containers see the host CPU count
-    # (64) while the cgroup memory limit is 16 GiB, so archive_sdk's
-    # xz -T64 gets OOM-killed. Keep SDK archive compression single-threaded.
-    'XZ_THREADS = "1"',
+    # xz -9 uses about 0.5 GiB per thread; containers see the host CPU
+    # count (64) while the cgroup memory limit is 16 GiB, so archive_sdk's
+    # xz -T64 gets OOM-killed. Match the bitbake thread cap (8 by default,
+    # about 4 GiB RSS) instead of going fully serial.
+    f'XZ_THREADS = "{bb_threads}"',
 ]
 # oebuild's QuickBuild rewrites compile.yaml from a serializer that
 # drops sstate_dir, so pin SSTATE_DIR in local_conf instead (the
