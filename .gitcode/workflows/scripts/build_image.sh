@@ -491,6 +491,10 @@ if [ "${GATE_BUILD_SDK}" = "1" ]; then
     SDK_SH=$(find "${OUTPUT_DIR}" -maxdepth 1 -type f \
         -name '*-toolchain-*.sh' -print -quit 2>/dev/null || true)
     if [ -z "${SDK_SH}" ]; then
+        SDK_SH=$(find "${OUTPUT_DIR}" -maxdepth 1 -type l \
+            -name '*-toolchain-*.sh' -print -quit 2>/dev/null || true)
+    fi
+    if [ -z "${SDK_SH}" ]; then
         echo "::error::${IMAGE_NAME} SDK build requested but no SDK installer in ${OUTPUT_DIR}"
         find "${OUTPUT_DIR}" -mindepth 1 -maxdepth 1 -printf '  %f\n' 2>/dev/null | sort || true
         echo "full build log kept at ${BUILD_LOG}"
