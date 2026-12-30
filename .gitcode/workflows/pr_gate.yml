@@ -140,6 +140,29 @@ jobs:
           bash .gitcode/workflows/scripts/build_image.sh \
             aarch64 qemu-aarch64 --smoke
 
+  build_qemu_aarch64_kernel6:
+    name: Build qemu-aarch64-kernel6
+    needs: code_check
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+
+      - name: Point the build at the PR
+        id: pr
+        run: bash .gitcode/workflows/scripts/checkout_pr.sh
+
+      - name: Build qemu-aarch64-kernel6 image
+        if: ${{ steps.pr.outputs.code_changed != 'false' }}
+        run: |
+          set -e
+          echo "Building qemu-aarch64-kernel6..."
+          bash .gitcode/workflows/scripts/build_image.sh \
+            aarch64 qemu-aarch64-kernel6 --smoke
+
   build_qemu_arm32:
     name: Build qemu-arm32
     needs: code_check
@@ -185,6 +208,29 @@ jobs:
           echo "Building x86-64..."
           bash .gitcode/workflows/scripts/build_image.sh \
             x86-64 x86-64 --smoke
+
+  build_x86_64_kernel6:
+    name: Build x86-64-kernel6
+    needs: code_check
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+
+      - name: Point the build at the PR
+        id: pr
+        run: bash .gitcode/workflows/scripts/checkout_pr.sh
+
+      - name: Build x86-64-kernel6 image
+        if: ${{ steps.pr.outputs.code_changed != 'false' }}
+        run: |
+          set -e
+          echo "Building x86-64-kernel6..."
+          bash .gitcode/workflows/scripts/build_image.sh \
+            x86-64 x86-64-kernel6 --smoke
 
   build_hieulerpi1:
     name: Build hieulerpi1
@@ -284,8 +330,10 @@ jobs:
       - build_docs
       - code_check
       - build_qemu_aarch64
+      - build_qemu_aarch64_kernel6
       - build_qemu_arm32
       - build_x86_64
+      - build_x86_64_kernel6
       - build_hieulerpi1
       - build_qemu_riscv64
       - build_phytium
@@ -298,7 +346,7 @@ jobs:
       image: hub.oepkgs.net/openeuler-embedded/openeuler-ci-base:latest
     timeout-minutes: 10
     env:
-      GATE_JOB_RESULTS: ${{ needs.build_docs.result }},${{ needs.code_check.result }},${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }},${{ needs.build_raspberrypi4_64.result }}
+      GATE_JOB_RESULTS: ${{ needs.build_docs.result }},${{ needs.code_check.result }},${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_aarch64_kernel6.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_x86_64_kernel6.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }},${{ needs.build_raspberrypi4_64.result }}
       # the PR number comes from the jobs that already resolved it;
       # separate variables avoid relying on || in expressions
       GATE_PR_NUMBER: ${{ needs.code_check.outputs.pr }}

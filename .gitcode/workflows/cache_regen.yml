@@ -20,11 +20,12 @@
 #               at most eight after the seed; a stage starts only when
 #               the previous one has finished
 #
-# Target set: the seven PR-gate targets (qemu-aarch64 is the seed) plus
-# the twelve daily targets. To cover one more target, copy a build_*
-# job into the last stage with fewer than eight jobs (or open a new
-# stage that needs the previous one) and append it to the report
-# job's needs and result list.
+# Target set: the nine PR-gate targets (qemu-aarch64 is the seed,
+# including the kernel6 variants qemu-aarch64-kernel6 and
+# x86-64-kernel6) plus the twelve daily targets. To cover one more
+# target, copy a build_* job into the last stage with fewer than
+# eight jobs (or open a new stage that needs the previous one) and
+# append it to the report job's needs and result list.
 #
 # Schedule: Sunday 01:00 Asia/Shanghai, after Saturday night's daily
 # build has finished, so the full cold rebuild has the whole of Sunday
@@ -37,9 +38,9 @@
 # Platform notes (same as daily_build.yml): strategy.matrix is
 # rejected at compile time (static jobs below). The hosted runner
 # pool fits about a dozen 8-CPU pods and evicts pods queued for
-# roughly 50 minutes, so the fan-out is staged: launching all 17 at
-# once starved five of them on 2026-12-13, stages of at most eight
-# keep every pod running.
+# roughly 50 minutes, so the fan-out is staged: launching all
+# targets at once starved five of them on 2026-12-13, stages of at
+# most eight keep every pod running.
 
 name: openeuler_embedded_cache_regen
 
@@ -227,6 +228,36 @@ jobs:
           set -e
           bash .gitcode/workflows/scripts/regen_build.sh aarch64 kp920
 
+  build_qemu_aarch64_kernel6:
+    name: Build qemu-aarch64-kernel6
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build qemu-aarch64-kernel6
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh aarch64 qemu-aarch64-kernel6
+
+  build_x86_64_kernel6:
+    name: Build x86-64-kernel6
+    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
+    runs-on: [self-hosted, embedded_master, x86, cpu=8]
+    container:
+      image: hub.oepkgs.net/openeuler-embedded/master_gcc:latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout source code
+        uses: checkout
+      - name: Build x86-64-kernel6
+        run: |
+          set -e
+          bash .gitcode/workflows/scripts/regen_build.sh x86-64 x86-64-kernel6
+
   build_ok3588:
     name: Build ok3588
     needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920]
@@ -394,7 +425,7 @@ jobs:
 
   report:
     name: Report regeneration
-    needs: [build_qemu_aarch64, build_qemu_arm32, build_x86_64, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc, build_hipico, build_ok3399, build_orangepi4_lts, build_orangepi5, build_roc_rk3588s_pc]
+    needs: [build_qemu_aarch64, build_qemu_aarch64_kernel6, build_qemu_arm32, build_x86_64, build_x86_64_kernel6, build_hieulerpi1, build_qemu_riscv64, build_phytium, build_raspberrypi4_64, build_kp920, build_ok3588, build_ok3568, build_ok_a40i, build_visionfive2, build_hi3093, build_3591rc, build_hipico, build_ok3399, build_orangepi4_lts, build_orangepi5, build_roc_rk3588s_pc]
     if: always()
     runs-on: [self-hosted, embedded_master, x86, cpu=4]
     container:
@@ -405,7 +436,7 @@ jobs:
         uses: checkout
       - name: Summarize
         env:
-          GATE_REGEN_RESULTS: ${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }},${{ needs.build_raspberrypi4_64.result }},${{ needs.build_kp920.result }},${{ needs.build_ok3588.result }},${{ needs.build_ok3568.result }},${{ needs.build_ok_a40i.result }},${{ needs.build_visionfive2.result }},${{ needs.build_hi3093.result }},${{ needs.build_3591rc.result }},${{ needs.build_hipico.result }},${{ needs.build_ok3399.result }},${{ needs.build_orangepi4_lts.result }},${{ needs.build_orangepi5.result }},${{ needs.build_roc_rk3588s_pc.result }}
+          GATE_REGEN_RESULTS: ${{ needs.build_qemu_aarch64.result }},${{ needs.build_qemu_aarch64_kernel6.result }},${{ needs.build_qemu_arm32.result }},${{ needs.build_x86_64.result }},${{ needs.build_x86_64_kernel6.result }},${{ needs.build_hieulerpi1.result }},${{ needs.build_qemu_riscv64.result }},${{ needs.build_phytium.result }},${{ needs.build_raspberrypi4_64.result }},${{ needs.build_kp920.result }},${{ needs.build_ok3588.result }},${{ needs.build_ok3568.result }},${{ needs.build_ok_a40i.result }},${{ needs.build_visionfive2.result }},${{ needs.build_hi3093.result }},${{ needs.build_3591rc.result }},${{ needs.build_hipico.result }},${{ needs.build_ok3399.result }},${{ needs.build_orangepi4_lts.result }},${{ needs.build_orangepi5.result }},${{ needs.build_roc_rk3588s_pc.result }}
         run: |
           set -e
           rc=0

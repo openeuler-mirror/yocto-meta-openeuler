@@ -17,7 +17,7 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 |---|---|---|
 | 提交检查（commit_msg + commit_scope） | `code_check` | ~1 分钟；镜像 job 会等待它通过 |
 | 文档构建（Sphinx，`-W` 严格模式） | `build_docs` | ~30 秒（仅 PR 触及 docs 时执行） |
-| 七个镜像构建（qemu-aarch64/arm32、x86-64、hieulerpi1、qemu-riscv64、phytium、raspberrypi4-64） | `build_*` | 每个约 5~15 分钟；PR 只改 docs/.gitcode 时跳过；4 个 QEMU 目标构建成功后还会执行串口冒烟（约 +15~60 秒） |
+| 九个镜像构建（qemu-aarch64、qemu-aarch64-kernel6、qemu-arm32、x86-64、x86-64-kernel6、hieulerpi1、qemu-riscv64、phytium、raspberrypi4-64） | `build_*` | 每个约 5~15 分钟；PR 只改 docs/.gitcode 时跳过；6 个 QEMU 目标构建成功后还会执行串口冒烟（约 +15~60 秒） |
 | 结果标签（`ci_successful` / `ci_failed`） | `label_pr` | 全部 job 结束后 ~10 秒 |
 
 触发方式：PR open/update/reopen、PR 评论 `/retest`、页面手动 workflow_dispatch
@@ -33,7 +33,7 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
 │   └── daily_targets.yaml          # 每日构建目标清单（必须在 workflows 外，见 §13.2）
 └── workflows/
     ├── README.md                   # 本文件
-    ├── pr_gate.yml                  # PR 门禁 workflow（10 个 job）
+    ├── pr_gate.yml                  # PR 门禁 workflow（12 个 job）
     ├── daily_build.yml              # 每日构建 workflow（见 §13）
     └── scripts/
         ├── checkout_pr.sh          # 两棵检出树：脚本用默认分支，PR 代码进 worktree；输出 pr
@@ -268,7 +268,7 @@ fi
 5. 三重判据（§6）；失败时打印第一个 ERROR 前后 20 行和日志尾部 80 行，并保留
    完整构建日志。资源诊断（cpu/内存/磁盘/cgroup）默认关闭，只有
    `GATE_RESOURCE_DIAG=1` 时才输出，避免公开日志暴露 runner 容量。
-6. QEMU 冒烟（仅带 `--smoke` 调用时，PR 门禁的 4 个 QEMU job）：在构建判据
+6. QEMU 冒烟（带 `--smoke` 调用时，PR 门禁的 6 个 QEMU job）：在构建判据
    通过后、清理工作区之前，定位 `build/*/tmp/deploy/images/*/*.qemuboot.conf`，
    调用 `qemu_smoke.py`（§16）启动镜像、串口登录并检查基础系统；冒烟失败时
    保留构建日志与 `*.smoke.log` 并让 job 失败。
@@ -349,7 +349,8 @@ fi
 必然假绿。`ERROR` 是子串匹配，偏保守；必要时可收紧为 `^ERROR:`。文档构建以
 `make html -W` 退出码为准（Sphinx 严格模式）。
 
-带 `--smoke` 的 QEMU job（qemu-aarch64/qemu-arm32/qemu-riscv64/x86-64）还必须
+带 `--smoke` 的 QEMU job（qemu-aarch64、qemu-aarch64-kernel6、qemu-arm32、
+qemu-riscv64、x86-64、x86-64-kernel6）还必须
 通过 `qemu_smoke.py`：串口登录成功、`/proc/interrupts`/`/proc/self/maps`/
 `uname -a`/`/etc/os-release` 检查通过、`sshd` 处于 active、无未在 allowlist
 中的 failed systemd unit，并能正常 poweroff 退出 QEMU。冒烟失败使
@@ -530,8 +531,8 @@ git push <remote> <branch>:master
   cgroup OOM 导致静默失败。
 - **资源诊断默认关闭**：`GATE_RESOURCE_DIAG=1` 才输出，避免公开日志暴露
   runner 容量。
-- **yml 的 7 个构建 job 不抽公共脚本步骤**：GitCode Actions 无 YAML 锚点，
-  重复是刻意的；修改时注意 8 处同步（含 docs）。
+- **yml 的 9 个构建 job 不抽公共脚本步骤**：GitCode Actions 无 YAML 锚点，
+  重复是刻意的；修改时注意同步所有 build job 与 docs/label。
 - **QEMU 冒烟内嵌 build_image.sh**：镜像工作区是该 pod 的 `/tmp`，不跨 pod
   持久化；冒烟必须在 `build_image.sh` 删除 workspace 之前执行（§16）。采用
   pexpect 驱动串口而不是 SSH/TuxRun 容器（`pexpect` 缺失时运行时 pip 兜底），
@@ -772,7 +773,7 @@ ag workflow run openeuler/yocto-meta-openeuler docs_publish.yml \
 
 ### 15.2 镜像 job 的依赖与跳过
 
-- 7 个 `build_*` job 都声明 `needs: code_check`：commit 检查失败时镜像 job
+- 9 个 `build_*` job 都声明 `needs: code_check`：commit 检查失败时镜像 job
   按平台默认语义跳过，不会浪费数小时构建。
 - 每个 build job 的 Point 步骤声明 `id: pr`，Build 步骤带
   `if: ${{ steps.pr.outputs.code_changed != 'false' }}`。
@@ -850,7 +851,8 @@ python3 "$SRC_DIR/yocto-poky/scripts/runqemu" "$QEMUBOOT_CONF" \
 
 ### 16.1 PR 门禁的串口冒烟
 
-4 个 QEMU job（qemu-aarch64/qemu-arm32/qemu-riscv64/x86-64）在
+6 个 QEMU job（qemu-aarch64、qemu-aarch64-kernel6、qemu-arm32、
+qemu-riscv64、x86-64、x86-64-kernel6）在
 `pr_gate.yml` 中带 `--smoke` 调用 `build_image.sh`；`build_image.sh` 在构建
 三重判据通过后、清理 workspace 前调用 `qemu_smoke.py`。冒烟失败即 build job
 失败，`label_pr.sh` 打 `ci_failed`。
