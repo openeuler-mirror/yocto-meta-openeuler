@@ -1,8 +1,10 @@
 #!/bin/bash
-# Package one built image output directory and upload it to the
+# Package one built image output directory (image artifacts plus the
+# SDK installer when do_populate_sdk ran) and upload it to the
 # build-logs server using the same layout as the Jenkins CI upload:
 #   <base>/<arch>/<image>/<timestamp>.tar.gz
-# where the archive contains <timestamp>/ with the image files.
+# where the archive contains <timestamp>/ with the image files and the
+# *-toolchain-*.sh SDK installer.
 #
 # Usage:
 #   upload_image.sh <arch> <image_name> <output_dir>

@@ -10,11 +10,11 @@
 # target is disabled or filtered out by inputs.targets.
 #
 # build_image.sh does the actual build (host mode, shared cache, thread
-# cap, pinned DATETIME, rm_work, no SDK) and uploads the resulting
-# image when GATE_IMAGE_UPLOAD is set. This wrapper only times it and
-# drops a status file into the shared cache, which every runner node
-# mounts, so the report job can summarize the run without artifacts or
-# job outputs.
+# cap, pinned DATETIME, rm_work, SDK via do_populate_sdk) and uploads
+# the resulting image and SDK installer together when
+# GATE_IMAGE_UPLOAD is set. This wrapper only times it and drops a
+# status file into the shared cache, which every runner node mounts, so
+# the report job can summarize the run without artifacts or job outputs.
 
 set -u
 
@@ -52,6 +52,9 @@ fi
 # build jobs only stage the packaged archive in the shared cache; a
 # separate publish job uploads it with the trusted master scripts
 export GATE_IMAGE_UPLOAD_STAGE_ROOT="${GATE_SHARE_DIR:-/tmp}/daily-upload/${RUN_ID}"
+# daily targets always build the SDK alongside the image unless
+# explicitly disabled for local debugging
+export GATE_BUILD_SDK="${GATE_BUILD_SDK:-1}"
 
 write_status() {
     if [ -n "${GATE_SHARE_DIR:-}" ] && [ -d "${STATUS_DIR}" ]; then

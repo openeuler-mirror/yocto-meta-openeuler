@@ -19,12 +19,14 @@
 # therefore needs an entry in daily_targets.yaml *and* a job stanza
 # here; a missing sample fails the target instead of skipping it.
 #
-# Only openeuler-image is built (build_image.sh drops the SDK task).
+# openeuler-image is built and, after the image, the SDK is generated via
+# do_populate_sdk (GATE_BUILD_SDK=1) into the same output directory so
+# the uploaded archive carries both the image and the SDK installer.
 # Build jobs stage the packaged archive in the shared cache without
 # seeing the upload secret; a separate publish job fetches the upload
 # scripts from master and uploads to the build-logs server with the
-# OEE_UPLOAD_TOKEN secret (see README section 13.4; images only, no
-# build logs).
+# OEE_UPLOAD_TOKEN secret (see README section 13.4; image and SDK
+# installer, no build logs).
 # Results: build jobs record a status file in the shared cache; the
 # report job compares them with the expected list and opens one issue
 # per day when anything failed (all-green runs post nothing).
@@ -71,6 +73,9 @@ env:
   GATE_TARGET_BRANCH: master
   # build the checkout directly: there is no PR worktree here
   GATE_BUILD_SOURCE: checkout
+  # daily builds also run do_populate_sdk and upload the SDK installer
+  # together with the image archive
+  GATE_BUILD_SDK: '1'
   # trusted daily builds report equivalence mappings directly into the
   # database next to the shared sstate-cache; the PR gate keeps its
   # per-build private database so untrusted code cannot write it

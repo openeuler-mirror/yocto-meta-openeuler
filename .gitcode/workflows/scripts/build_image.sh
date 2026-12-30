@@ -3,9 +3,16 @@
 #
 # Usage: build_image.sh <arch> <image_name> [--smoke]
 #   arch:       aarch64 / arm32 / x86-64 / riscv64
-#   image_name: qemu-aarch64 / qemu-arm32 / x86-64 / hieulerpi1 /
-#               qemu-riscv64 / phytium / raspberrypi4-64
+#   image_name: qemu-aarch64 / qemu-aarch64-kernel6 / qemu-arm32 /
+#               x86-64 / x86-64-kernel6 / hieulerpi1 / qemu-riscv64 /
+#               phytium / raspberrypi4-64
 #   --smoke:    boot the built QEMU image and run a quick serial smoke test
+#
+# Environment:
+#   GATE_BUILD_SDK=1  keep (or append) the do_populate_sdk step after the
+#                     image build and require the SDK installer in the
+#                     output directory; default 0 drops the SDK task
+#                     (PR gate does not need it, daily builds set it)
 #
 # Mirrors the Jenkins gate's buildTask/dynamicBuild: each run gets an
 # ephemeral oebuild workspace under /tmp, the PR checkout is linked in
@@ -72,6 +79,7 @@ if [ "$(id -un)" != "jenkins" ]; then
             GATE_BB_THREADS="${GATE_BB_THREADS:-}" \
             GATE_RESOURCE_DIAG="${GATE_RESOURCE_DIAG:-}" \
             GATE_BUILD_SOURCE="${GATE_BUILD_SOURCE:-}" \
+            GATE_BUILD_SDK="${GATE_BUILD_SDK:-}" \
             GATE_HASHSERV_DIRECT="${GATE_HASHSERV_DIRECT:-}" \
             GATE_SMOKE_ROOT_PASSWORD="${GATE_SMOKE_ROOT_PASSWORD:-}" \
             GATE_SMOKE_BOOT_TIMEOUT="${GATE_SMOKE_BOOT_TIMEOUT:-}" \
@@ -178,6 +186,14 @@ fi
 GATE_BB_THREADS="${GATE_BB_THREADS:-8}"
 case "${GATE_BB_THREADS}" in
     ''|0|0*|*[!0-9]*) GATE_BB_THREADS=8 ;;
+esac
+
+# Daily builds also build the SDK via do_populate_sdk; the PR gate
+# drops that task to keep gate runs fast.
+GATE_BUILD_SDK="${GATE_BUILD_SDK:-0}"
+case "${GATE_BUILD_SDK}" in
+    1|true|yes) GATE_BUILD_SDK=1 ;;
+    *) GATE_BUILD_SDK=0 ;;
 esac
 
 # the checkout is owned by the root user that ran the runner step,
@@ -306,22 +322,25 @@ resource_report() {
 }
 
 echo "bitbake threads: ${GATE_BB_THREADS}"
+echo "build sdk: ${GATE_BUILD_SDK}"
 resource_report
 
 # Step 1: generate compile.yaml from the sample, mirroring the Jenkins
 # gate's translateCompileToHost: build in host mode, pass the shared
-# cache as cache_src_dir, pin DATETIME, inherit rm_work and drop
-# do_populate_sdk
+# cache as cache_src_dir, pin DATETIME and inherit rm_work. The PR gate
+# drops do_populate_sdk; GATE_BUILD_SDK=1 keeps it (or appends it after
+# the image command) for daily builds.
 python3 -c 'import yaml' >/dev/null 2>&1 || \
     pip3 install -q pyyaml -i https://pypi.tuna.tsinghua.edu.cn/simple
 python3 - "${SAMPLE_YAML}" "${BUILD_YAML}" "${CACHE_SRC_DIR}" \
-    "${GATE_BB_THREADS}" "${GATE_SSTATE_DIR}" << 'PYEOF'
+    "${GATE_BB_THREADS}" "${GATE_SSTATE_DIR}" "${GATE_BUILD_SDK}" << 'PYEOF'
 import os
 import sys
 import yaml
 
-src, dst, cache, bb_threads, sstate = (
-    sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+src, dst, cache, bb_threads, sstate, build_sdk = (
+    sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5],
+    sys.argv[6] == '1')
 
 with open(src, 'r') as f:
     data = yaml.safe_load(f)
@@ -347,9 +366,24 @@ hashserv_conf = os.environ.get('GATE_HASHSERV_CONF', '')
 if hashserv_conf:
     data['local_conf'] += hashserv_conf + '\n'
 
-if data.get('bitbake_cmds'):
-    data['bitbake_cmds'] = [cmd for cmd in data['bitbake_cmds']
-                           if 'do_populate_sdk' not in cmd]
+cmds = data.get('bitbake_cmds') or []
+image_cmds = [cmd for cmd in cmds if 'do_populate_sdk' not in cmd]
+sdk_cmds = [cmd for cmd in cmds if 'do_populate_sdk' in cmd]
+if build_sdk:
+    if not image_cmds:
+        image_cmds = ['bitbake openeuler-image']
+    if not sdk_cmds:
+        target = 'openeuler-image'
+        for cmd in image_cmds:
+            tokens = cmd.split()
+            if len(tokens) >= 2 and tokens[0] == 'bitbake' \
+                    and not tokens[1].startswith('-'):
+                target = tokens[1]
+                break
+        sdk_cmds = [f'bitbake {target} -c do_populate_sdk']
+    data['bitbake_cmds'] = image_cmds + sdk_cmds
+elif data.get('bitbake_cmds'):
+    data['bitbake_cmds'] = image_cmds
 
 with open(dst, 'w') as f:
     yaml.safe_dump(data, f, default_flow_style=False)
@@ -360,6 +394,7 @@ print(f"  cache_src_dir: {data.get('cache_src_dir', '(none)')}")
 print(f"  sstate_dir: {sstate or '(branch cache default)'}")
 print(f"  bitbake_cmds: {data.get('bitbake_cmds', 'default')}")
 print(f"  bb_threads: {bb_threads}")
+print(f"  build_sdk: {'enabled' if build_sdk else 'disabled'}")
 print(f"  hashserve: {hashserv_conf or '(distro default)'}")
 PYEOF
 
@@ -437,6 +472,34 @@ fi
 
 echo "${IMAGE_NAME} build PASSED"
 
+# Locate the output directory that upload_image.sh packages (reset per
+# workspace, so do_image_complete/do_populate_sdk postprocesses always
+# recreate it). Daily builds also build the SDK via do_populate_sdk,
+# which copies the SDK installer into this directory (copy_opeueuler_sdk).
+OUTPUT_DIR=""
+if [ "${GATE_BUILD_SDK}" = "1" ] || [ -n "${GATE_IMAGE_UPLOAD_MODE}" ]; then
+    OUTPUT_DIR="$(find "${WORK_DIR}/build" -mindepth 3 -maxdepth 3 \
+        -type d -path '*/output/*' -print -quit 2>/dev/null || true)"
+fi
+if [ "${GATE_BUILD_SDK}" = "1" ]; then
+    if [ -z "${OUTPUT_DIR}" ]; then
+        echo "::error::${IMAGE_NAME} SDK build requested but no output directory under ${WORK_DIR}/build"
+        echo "full build log kept at ${BUILD_LOG}"
+        rm -rf "${WORK_DIR}" "${BUILD_YAML}" "${SMOKE_LOG}"
+        exit 1
+    fi
+    SDK_SH=$(find "${OUTPUT_DIR}" -maxdepth 1 -type f \
+        -name '*-toolchain-*.sh' -print -quit 2>/dev/null || true)
+    if [ -z "${SDK_SH}" ]; then
+        echo "::error::${IMAGE_NAME} SDK build requested but no SDK installer in ${OUTPUT_DIR}"
+        find "${OUTPUT_DIR}" -mindepth 1 -maxdepth 1 -printf '  %f\n' 2>/dev/null | sort || true
+        echo "full build log kept at ${BUILD_LOG}"
+        rm -rf "${WORK_DIR}" "${BUILD_YAML}" "${SMOKE_LOG}"
+        exit 1
+    fi
+    echo "${IMAGE_NAME} SDK installer: ${SDK_SH}"
+fi
+
 if [ "${SMOKE}" -eq 1 ]; then
     echo "Locating deployed QEMU qemuboot.conf..."
     QB_CONF=$(find "${WORK_DIR}/build" -path '*/tmp/deploy/images/*' \
@@ -508,8 +571,6 @@ if [ "${SMOKE}" -eq 1 ]; then
 fi
 
 if [ -n "${GATE_IMAGE_UPLOAD_MODE}" ]; then
-    OUTPUT_DIR="$(find "${WORK_DIR}/build" -mindepth 3 -maxdepth 3 \
-        -type d -path '*/output/*' -print -quit 2>/dev/null || true)"
     if [ -z "${OUTPUT_DIR}" ]; then
         echo "::error::${IMAGE_NAME} ${GATE_IMAGE_UPLOAD_MODE} requested but no output directory under ${WORK_DIR}/build"
         rm -rf "${WORK_DIR}" "${BUILD_YAML}" "${BUILD_LOG}" "${SMOKE_LOG}"

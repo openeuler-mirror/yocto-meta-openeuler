@@ -40,8 +40,8 @@ openEuler Embedded 的 PR 门禁，运行在 GitCode Actions（自托管 k8s run
         ├── check_commits.sh        # commit_msg（gitlint）+ commit_scope
         ├── label_pr.sh             # 根据全部 job 结果打 ci_successful / ci_failed（PR 号来自 job outputs）
         ├── build_docs.sh           # 文档构建（切 jenkins 用户 + Sphinx）
-        ├── build_image.sh          # 镜像构建（oebuild 全流程 + 三重判据 + 可选 QEMU 冒烟/上传）
-        ├── upload_image.sh         # 日构建镜像打包/上传到 build-logs 服务器
+        ├── build_image.sh          # 镜像构建（oebuild 全流程 + 三重判据 + 可选 SDK/QEMU 冒烟/上传）
+        ├── upload_image.sh         # 日构建镜像与 SDK 打包/上传到 build-logs 服务器
         ├── publish_daily_images.sh # 发布 job 从共享暂存目录上传日构建镜像
         ├── build_logs_known_hosts  # build-logs 服务器固定 SSH 主机公钥
         ├── qemu_smoke.py           # QEMU 串口冒烟：启动到登录、基础检查、关机（pexpect）
@@ -258,7 +258,9 @@ fi
      复用的关键）、`INHERIT += "rm_work"`，以及 `BB_NUMBER_THREADS` /
      `PARALLEL_MAKE`（取 `GATE_BB_THREADS`，默认 8）。容器里的 `nproc` 可能
      大于实际 CPU 配额，必须显式限流，否则内存超限会被 cgroup OOM 静默杀掉。
-   - `bitbake_cmds` 过滤掉 `do_populate_sdk`
+   - `bitbake_cmds`：PR 门禁（`GATE_BUILD_SDK=0`，默认）过滤掉
+     `do_populate_sdk`；日构建设置 `GATE_BUILD_SDK=1` 时保留它，样例里没有则
+     在镜像命令后自动追加 `bitbake <image> -c do_populate_sdk`
 2. `oebuild init /tmp/oebuild-gate-<image>-<run_id>`（每次运行临时工作区），
    init 后有存在性守卫（oebuild 报错可能 exit 0，见 §6）。
 3. `ln -sfn "${REPO_DIR}" src/yocto-meta-openeuler`——**必须 `-sfn`**：
@@ -267,7 +269,9 @@ fi
 4. `oebuild <compile.yaml> | tee <log>`（实时输出 + 留档）。
 5. 三重判据（§6）；失败时打印第一个 ERROR 前后 20 行和日志尾部 80 行，并保留
    完整构建日志。资源诊断（cpu/内存/磁盘/cgroup）默认关闭，只有
-   `GATE_RESOURCE_DIAG=1` 时才输出，避免公开日志暴露 runner 容量。
+   `GATE_RESOURCE_DIAG=1` 时才输出，避免公开日志暴露 runner 容量。设置
+   `GATE_BUILD_SDK=1` 时还会检查输出目录中的 `*-toolchain-*.sh` SDK 安装包，
+   缺失即失败。
 6. QEMU 冒烟（带 `--smoke` 调用时，PR 门禁的 6 个 QEMU job）：在构建判据
    通过后、清理工作区之前，定位 `build/*/tmp/deploy/images/*/*.qemuboot.conf`，
    调用 `qemu_smoke.py`（§16）启动镜像、串口登录并检查基础系统；冒烟失败时
@@ -315,6 +319,7 @@ fi
 | `GATE_PR_NUMBER` | workflow label env（`needs.code_check.outputs.pr`） | 空 | label job 的目标 PR；本地调试可手工指定 |
 | `GATE_PR_NUMBER_FALLBACK` | workflow label env（`needs.build_docs.outputs.pr`） | 空 | PR 号备用来源 |
 | `GATE_BB_THREADS` | 可选 | `8` | bitbake `BB_NUMBER_THREADS` / `PARALLEL_MAKE` 并行度（0 或非数字回退 8） |
+| `GATE_BUILD_SDK` | daily_build.sh / daily_build.yml（默认 1） | `0`（PR 门禁） | 1 时保留或追加 `do_populate_sdk` 并要求输出目录存在 `*-toolchain-*.sh` SDK 安装包；PR 门禁为 0 去掉 SDK 任务 |
 | `GATE_RESOURCE_DIAG` | 可选 | `0` | 设为 1 时输出 cpu/内存/磁盘/cgroup 诊断（默认关闭） |
 | `GATE_SMOKE_ROOT_PASSWORD` | 可选 | `openEuler@2021` | QEMU 串口冒烟 root 密码（对应 `openeuler-image-common.inc` 预设策略） |
 | `GATE_SMOKE_BOOT_TIMEOUT` | 可选 | `300` | 等待串口 `login:` 的秒数 |
@@ -344,6 +349,8 @@ fi
 1. oebuild 退出码 = 0
 2. 构建日志中无 `ERROR` 行
 3. 工作区任意 `build/*/tmp/deploy/images` 下存在产物文件
+
+当 `GATE_BUILD_SDK=1` 时还要求输出目录存在 `*-toolchain-*.sh` SDK 安装包。
 
 原因：oebuild 的 root 检查等早期错误**只打日志就 return（exit 0）**，只看退出码
 必然假绿。`ERROR` 是子串匹配，偏保守；必要时可收紧为 `^ERROR:`。文档构建以
@@ -540,9 +547,11 @@ git push <remote> <branch>:master
 
 ## 13. 每日构建（daily build）
 
-每天 22:05（Asia/Shanghai）为固定板卡构建**基础镜像**（只 `openeuler-image`，
-生成器会去掉 `do_populate_sdk`），构建成功后把镜像包上传到 build-logs 服务器
-（见 §13.4；只上传镜像，不上传日志），失败时提一个 issue；也可手动触发做单目标调试。
+每天 22:05（Asia/Shanghai）为固定板卡构建**基础镜像与 SDK**（先
+`bitbake openeuler-image`，再 `bitbake openeuler-image -c do_populate_sdk`，
+生成器不再去掉 SDK 任务），构建成功后把镜像和 SDK 安装包一起打包上传到
+build-logs 服务器（见 §13.4；只上传制品，不上传日志），失败时提一个 issue；
+也可手动触发做单目标调试。
 
 ### 13.1 触发
 
@@ -602,10 +611,14 @@ builds:
    `daily_build.sh <name> <arch> <sample>`。未选中/禁用时脚本写 `skip` 状态并
    以 0 退出（pod 仍会启动，这是平台没有 matrix 的代价）。
 3. 选中时 `daily_build.sh` → `build_image.sh`（host 模式、共享缓存 master
-   分支、线程上限、pinned DATETIME、rm_work）。`GATE_BUILD_SOURCE=checkout`
-   让 `build_image.sh` 直接构建当前检出（日构建没有 PR worktree）。构建三重
-   判据通过（以及可选 QEMU 冒烟）后，因 workflow 设置了
-   `GATE_IMAGE_UPLOAD=stage`，调用 `upload_image.sh` 把归档打包并暂存到
+   分支、线程上限、pinned DATETIME、rm_work、`GATE_BUILD_SDK=1`）。
+   `GATE_BUILD_SOURCE=checkout` 让 `build_image.sh` 直接构建当前检出（日构建
+   没有 PR worktree）。`GATE_BUILD_SDK=1` 使 compile.yaml 保留或追加
+   `bitbake openeuler-image -c do_populate_sdk`，在镜像构建后继续生成 SDK；
+   `copy_opeueuler_sdk` 会把 `*-toolchain-*.sh` 安装包复制到同一个输出目录。
+   构建三重判据（含 SDK 安装包存在性检查；以及可选 QEMU 冒烟）通过后，因
+   workflow 设置了 `GATE_IMAGE_UPLOAD=stage`，调用 `upload_image.sh` 把镜像与
+   SDK 一起打包并暂存到
    `$GATE_SHARE_DIR/daily-upload/<run_id>/<arch>/<image>/<timestamp>.tar.gz`；
    build job 不持有上传 secret。
 4. `publish`：`needs` 全部 build job + `if: always()`，独立 pod 拥有
@@ -618,14 +631,18 @@ builds:
    `$GATE_SHARE_DIR/daily/<run_id>/<name>.json`；期望目标缺状态文件或写成
    `skip` 都按失败计（pod 超时/被杀不会从报告里消失）。
 
-### 13.4 镜像上传（build-logs）
+### 13.4 镜像与 SDK 上传（build-logs）
 
-日构建只上传镜像（不上传 `Build-*.log`），目标目录与 Jenkins CI 一致：
+日构建上传镜像和 SDK 安装包（不上传 `Build-*.log`），二者放在同一个 tar.gz
+中，目标目录与 Jenkins CI 一致：
 
 ```text
 /data/logs/packages/master/<arch>/<image>/<timestamp>.tar.gz
 https://build-logs.openeuler.openatom.cn:38080/packages/master/<arch>/<image>/<timestamp>.tar.gz
 ```
+
+归档内顶层为 `<timestamp>/`，包含镜像文件（rootfs、内核等）以及
+`do_populate_sdk` 生成的 `*-toolchain-*.sh` SDK 安装包。
 
 - 连接：`openeuler@39.155.145.68:22009`（runner 源站已放行，`openeuler` 对
   `/data/logs/` 可读写）。凭据为仓库 secret `OEE_UPLOAD_TOKEN`，内容是
@@ -637,7 +654,8 @@ https://build-logs.openeuler.openatom.cn:38080/packages/master/<arch>/<image>/<t
   因此 build job 调用的 `upload_image.sh` 在临时目录下用本次发布时标（目标
   构建开始的 Asia/Shanghai 时间 `YYYYMMDDHHMMSS`）作为顶层目录，把输出文件名
   里的 `20260101000000` 替换成该时标后 `tar zcf`，再把归档移入共享缓存
-  `daily-upload/<run_id>/<arch>/<image>/`；原始输出目录不改动。
+  `daily-upload/<run_id>/<arch>/<image>/`；原始输出目录不改动。SDK 安装包
+  文件名不含 `20260101000000`，按原名打入同一归档。
 - 传输：`publish` job 从 master 取受信脚本后执行 `upload_image.sh --publish`：
   `ssh mkdir -p <remote>/<arch>/<image>`，`scp` 到 `<timestamp>.tar.gz.tmp`
   后远端 `mv` 成最终文件名，并比较本地与远端字节数。上传成功后删除暂存归档。
