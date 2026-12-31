@@ -89,6 +89,7 @@ SRC_URI = "file://kernel-${PV} \
     ${OPENEULER_KERNEL_CONFIG} \
     file://meta-data;type=kmeta;destsuffix=meta-data \
     ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', 'file://patches/0001-nbl-select-page-pool.patch', '', d)} \
+    ${@bb.utils.contains('DISTRO_FEATURES', 'kernel6', 'file://config/cfg-fragments/no-dinghai.cfg', '', d)} \
 "
 
 # add common patches only for aarch64
